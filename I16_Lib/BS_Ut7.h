@@ -1,6 +1,6 @@
-// I16_Ut7.h : ad-hoc service CPU-transforms (for collimator, ribcage etc)
-#ifndef I16_UT7_H_INCLUDED
-#define I16_UT7_H_INCLUDED
+// VPF_Ut7.h : ad-hoc service CPU-transforms (for collimator, ribcage etc)
+#ifndef VPF_UT7_H_INCLUDED
+#define VPF_UT7_H_INCLUDED
 
 //================= commons ==================
 //============================================
@@ -57,4 +57,4 @@ inline void mcWSMAd16( int AL, tBS_Val *ADat ) { int qm0, qm1; mcWSMA16( AL, ADa
 //  int qM0 = ADat[qm0]; while (--qm0>=0) { int qV = ADat[qm0]; if (qM0<qV) qM0 = qV; else ADat[qm0] = qM0; };
 //  int qM1 = ADat[qm1]; while (++qm1<AL) { int qV = ADat[qm1]; if (qM1<qV) qM1 = qV; else ADat[qm1] = qM1; }; }
 
-#endif // I16_UT7_H_INCLUDED
+#endif // VPF_UT7_H_INCLUDED

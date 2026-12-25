@@ -1,6 +1,6 @@
-// I16_Ut7c.h : ribs-detection's services
-#ifndef I16_UT7C_H_INCLUDED
-#define I16_UT7C_H_INCLUDED
+// VPF_Ut7c.h : ribs-detection's services
+#ifndef VPF_UT7C_H_INCLUDED
+#define VPF_UT7C_H_INCLUDED
 
 //======= Polyfit and associated funcs =======
 //============================================
@@ -49,7 +49,7 @@ void BS7c_PfSkewDescendXcs( const tBS_Val *AOrgConvex, float A0, float A1, tBS_V
 //=========================================
 void BS7c_PfSkewMaxMag( const tBS_Val *ALap, float A0, float A1, bool ATheFinal, tBS_Val **ARes, tBS_Val **ATs,
   const char *ADbgPfx, int AW, int AH ); // estimate horz_blur(main_ribcage_lap)
-  // TheFinal=true utilizes linear shear/warp internally (alike extended_mask_recount in I16_Ut5d.h).
+  // TheFinal=true utilizes linear shear/warp internally (alike extended_mask_recount in VPF_Ut5d.h).
   // inp: main_ribcage_lap (aliased). This means posterior ribs with up-arc "/^\".
   // out: main_ribcage_lap (blurred along pf-curvature).
   // Clavicle_remains: Org-main_ribcage_lap (clavicle and anterior ribs with down-arc "\_/").
@@ -130,4 +130,4 @@ void BS9_MatchAreas( const tBS_Val *ASrc, tBS_Val **ARess, const int *AWH=NULL )
 void BS9_Trinaries( int ANDD, tBS_Val **ALaps, const int *AWH=NULL );
 void BS9_Trinaries( int ARad, tBS_Val *ADat, const int *AWH=NULL );
 */
-#endif // I16_UT7C_H_INCLUDED
+#endif // VPF_UT7C_H_INCLUDED

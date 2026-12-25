@@ -1,7 +1,5 @@
-
-// I16_Ut5a.cpp : air-estimation in CPU (within downsampled frame)
+// VPF_Ut5a.cpp : air-estimation in CPU (within downsampled frame)
 // by S.B.
-
 #include "stdafx.h"
 #include "math.h"
 #include "BS_Cmn.h"

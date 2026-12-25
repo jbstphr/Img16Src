@@ -1,6 +1,5 @@
-// I16_Ut5c.cpp : quad-laps' treatment (CPU-only)
+// VPF_Ut5c.cpp : quad-laps' treatment (CPU-only)
 // by S.B.
-
 #include "stdafx.h"
 #include "math.h"
 #include "BS_Cmn.h"

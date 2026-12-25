@@ -240,6 +240,8 @@ void KAve5x5( const tBS_Val *AInp, tBS_Val *AOut ) { kAveNxN<2><<<xG,xB>>>( xw, 
 
 template<typename tN, int cN, int cN2> __device__ inline void mcSortBAs( tN *B ) { for (int qi=0;qi<cN2;qi++) { // bubble sort (find min, put the min in sorted order)
   tN qM = B[qi]; int qm = qi; for (int qj=qi+1;qj<cN;qj++) if (qM>B[qj]) { qM = B[qj]; qm = qj; }; tN qT = B[qi]; B[qi] = qM; B[qm] = qT; }; } // for i 
+template<typename tN, int cN, int cN2> __device__ inline void mcSortBDe( tN *B ) { for (int qi=0;qi<cN2;qi++) { // bubble sort (find max, put the max in sorted order)
+  tN qM = B[qi]; int qm = qi; for (int qj=qi+1;qj<cN;qj++) if (qM<B[qj]) { qM = B[qj]; qm = qj; }; tN qT = B[qi]; B[qi] = qM; B[qm] = qT; }; } // for i 
 template<int cR> __global__ void kMedNxN( int AW, int AH, const tBS_Val *AInp, tBS_Val *AOut ) { mcEnter2( cR ); const int cN = (cR<<1)+1;
   tBS_Val qB[cN*cN]; mcLoadSquareBuf<cR>( AW, AInp, qB ); mcSortBAs<tBS_Val,cN*cN,(cN*cN>>1)+1>( qB ); AOut[0] = qB[cN*cN>>1]; }
 bool KMed( const tBS_Val *AInp, tBS_Val *AOut, int AR ) { switch (AR) {
@@ -248,41 +250,6 @@ bool KMed( const tBS_Val *AInp, tBS_Val *AOut, int AR ) { switch (AR) {
   case 5: kMedNxN<5><<<xG,xB>>>( xw, xh, AInp, AOut ); break; case 6: kMedNxN<6><<<xG,xB>>>( xw, xh, AInp, AOut ); break;
   case 7: kMedNxN<7><<<xG,xB>>>( xw, xh, AInp, AOut ); break; case 8: kMedNxN<8><<<xG,xB>>>( xw, xh, AInp, AOut ); break;
   case 9: kMedNxN<9><<<xG,xB>>>( xw, xh, AInp, AOut ); break; default: return false; }; return true; }
-
-//======= Radon-Shannon-denoise =======
-//=====================================
-// imccpb_Noise in BS_Ut0.cpp for 'BC_Noise' in BS_Ut1.cpp
-__global__ void kNoise( int AW, int AH, int cThrLg, int cReg, tBS_Val *A0, const tBS_Val *A1, const tBS_Val *A2, const tBS_Val *A3,
-  const tBS_Val *A4, const tBS_Val *A5, const tBS_Val *A6, const tBS_Val *A7, tBS_Val *ANoise ) { // invoke ~"mcRadonShannNoise in BS_Ut0.h"; 
-   mcEnter0(); tBS_Val qDat8[8] = { A0[co], A1[co], A2[co], A3[co], A4[co], A5[co], A6[co], A7[co] };
-  // inp:eight values "Blr(Org,rad,dir]-Org"; out:"basic RadonShannon_noise.
-  // "RadonDeviation~=0":max_noise (i.e subtract thick lap), ">=1 shl ThrLg":min_noise (i.e. subtract thin lap)
-  int qD = 0; for (int qi2=0;qi2<4;qi2++) qD += abs(qDat8[qi2]-qDat8[qi2+4]);
-  if (!qD) { ANoise[co] = qDat8[0]; return; }; int qN = 8-(qD>>cThrLg);
-  if (qN==8) { ANoise[co] = mcSum<tBS_Val,8>( qDat8 )/(8+cReg); return; };
-  if (qN<1) qN = 1; int qZ = 0; for (int qi4=0;qi4<qN;qi4++) { int qMnJ = 0, qMn = qDat8[qi4];
-    for (int qj=qi4+1;qj<8;qj++) { int qV = qDat8[qj]; if (abs(qMn)>abs(qV)) { qMn = qV; qMnJ = qj; }; }; // for j
-    if (qMnJ) qDat8[qMnJ] = qDat8[qi4]; qZ += qMn; }; ANoise[co] = qZ/(qN+cReg); } // for i4
-void KNoise( int AThrLg, int AReg, tBS_Val **A8, tBS_Val *ANoise ) {
-  kNoise<<<xG,xB>>>( xw, xh, AThrLg, AReg, A8[0], A8[1], A8[2], A8[3], A8[4], A8[5], A8[6], A8[7], ANoise ); }
-
-// "if |Lap[i]|<Z then Lap[i]>>=2"
-__global__ void kMxLapRngZ( int AW, int AH, tBS_Val *ALap, int AZ ) { mcEnter0(); 
-  int qV = ALap[co], qA = abs(qV); if (qA<AZ) ALap[co] = (qV<0)?-(qA>>2):qA>>2; }
-void KMxLapRngZ( int AZ, tBS_Val *ALap ) { if (AZ<=0) return; kMxLapRngZ<<<xG,xB>>>( xw, xh, ALap, AZ ); }
-
-// reduce shot_noise after RadonShannon_noise
-#define mcMLMx( M, A ) if (abs(M)<abs(A[co])) M = A[co]
-__global__ void kMxLapStd4( int AW, int AH, tBS_Val *A0, const tBS_Val *A1, const tBS_Val *A2, const tBS_Val *A3, // mxA of 4 dir_layers
-  tBS_Val *ALap ) { mcEnter0(); int qM = A0[co]; mcMLMx( qM, A1 ); mcMLMx( qM, A2 ); mcMLMx( qM, A3 ); ALap[co] = qM; } 
-__global__ void kMxLapStd8( int AW, int AH, tBS_Val *A0, const tBS_Val *A1, const tBS_Val *A2, const tBS_Val *A3, // mxA of 8 dir_layers
-  const tBS_Val *A4, const tBS_Val *A5, const tBS_Val *A6, const tBS_Val *A7, tBS_Val *ALap ) { mcEnter0();
-  int qM0 = A0[co]; mcMLMx( qM0, A2 ); mcMLMx( qM0, A4 ); mcMLMx( qM0, A6 );
-  int qM1 = A1[co]; mcMLMx( qM1, A3 ); mcMLMx( qM1, A5 ); mcMLMx( qM1, A7 );
-  ALap[co] = (qM0+qM1)>>1; }
-void KMxLapStd( int ANDD, tBS_Val **A, tBS_Val *ALap ) { switch (ANDD) {
-  case 4:  kMxLapStd4<<<xG,xB>>>( xw, xh, A[0], A[1], A[2], A[3], ALap ); break;
-  default: kMxLapStd8<<<xG,xB>>>( xw, xh, A[0], A[1], A[2], A[3], A[4], A[5], A[6], A[7], ALap ); }; }
 
 //============== Reductions =================
 //===========================================
@@ -314,43 +281,49 @@ template <typename tInp,typename tAcc,typename tAcZ> cudaError_t mcReduceNaiveHo
 double KMean( const tBS_Val *AInp, tBS_Val *ATmp, tBS_Val *ATmpH ) { double qAve = 0; // (because of ambiguous comparison) avoid NAN here 
   return (mcReduceNaiveHost<tBS_Val,long,tLL>( AInp, (long*)ATmp, (long*)ATmpH, xw*xh, xBC_PMxBlkThreads, &qAve ))!=cudaSuccess?-1e37f:qAve; }
 
-//======== kernels beside _Ut01.cpp =========
-//===========================================
+//======= DirLaps Commons =======
+//===============================
+// most standard MaxLap "proc BC_MxLapStd"
+__global__ void kMxLapRngZ( int AW, int AH, tBS_Val *ALap, int AZ ) { mcEnter0(); // "if |Lap[i]|<Z then Lap[i]>>=2" 
+  int qV = ALap[co], qA = abs(qV); if (qA<AZ) ALap[co] = (qV<0)?-(qA>>2):qA>>2; }
+void KMxLapRngZ( int AZ, tBS_Val *ALap ) { if (AZ<=0) return; kMxLapRngZ<<<xG,xB>>>( xw, xh, ALap, AZ ); }
+#define mcMLMx( M, A ) if (abs(M)<abs(A[co])) M = A[co]
+__global__ void kMxLapStd4( int AW, int AH, tBS_Val *A0, const tBS_Val *A1, const tBS_Val *A2, const tBS_Val *A3, // mxA of 4 dir_layers
+  tBS_Val *ALap ) { mcEnter0(); int qM = A0[co]; mcMLMx( qM, A1 ); mcMLMx( qM, A2 ); mcMLMx( qM, A3 ); ALap[co] = qM; } 
+__global__ void kMxLapStd8( int AW, int AH, tBS_Val *A0, const tBS_Val *A1, const tBS_Val *A2, const tBS_Val *A3, // mxA of 8 dir_layers
+  const tBS_Val *A4, const tBS_Val *A5, const tBS_Val *A6, const tBS_Val *A7, tBS_Val *ALap ) { mcEnter0();
+  int qM0 = A0[co]; mcMLMx( qM0, A2 ); mcMLMx( qM0, A4 ); mcMLMx( qM0, A6 );
+  int qM1 = A1[co]; mcMLMx( qM1, A3 ); mcMLMx( qM1, A5 ); mcMLMx( qM1, A7 );
+  ALap[co] = (qM0+qM1)>>1; }
+void KMxLapStd( int ANDD, tBS_Val **A, tBS_Val *ALap ) { switch (ANDD) {
+  case 4:  kMxLapStd4<<<xG,xB>>>( xw, xh, A[0], A[1], A[2], A[3], ALap ); break;
+  default: kMxLapStd8<<<xG,xB>>>( xw, xh, A[0], A[1], A[2], A[3], A[4], A[5], A[6], A[7], ALap ); }; }
 
-// BS_Ut2.cpp cpb_RadonShannon for 'BS3_RadonMM'
-#define mcRadonLd( U0, U1 ) { qV0 = U0[co]; qV1 = U1[co]; }
-#define mcRadonMM( V ) { if (qMn>V) qMn = V; else if (qMx<V) qMx = V; }
-#define mcRadonSn() { int d = abs(qV0-qV1); if (d>255) d = 255; qD += d; qZ += (qV0+qV1)*d; }
-__global__ void kRadonShannon( int AW, int AH, tBS_Val *A0, tBS_Val *A1, tBS_Val *A2, tBS_Val *A3, tBS_Val *A4,
-  tBS_Val *A5, tBS_Val *A6, tBS_Val *A7, const tBS_Val *AOrg, tBS_Val *ADev, tBS_Val *ABlr, tBS_Val *ASrp ) {
-  mcEnter0(); int qV0, qV1, qMn, qMx, qD = 0, qZ = 0;
-  mcRadonLd( A0, A4 ); qMn = qMx = qV0;  mcRadonMM( qV1 ); mcRadonSn();
-  mcRadonLd( A1, A5 ); mcRadonMM( qV0 ); mcRadonMM( qV1 ); mcRadonSn();
-  mcRadonLd( A2, A6 ); mcRadonMM( qV0 ); mcRadonMM( qV1 ); mcRadonSn();
-  mcRadonLd( A3, A7 ); mcRadonMM( qV0 ); mcRadonMM( qV1 ); mcRadonSn();
-  ADev[co] = qD; ABlr[co] = qZ/((qD<<1)+1);
-  const int cO = AOrg[co]; if (abs(qMx)<abs(qMn)) qMx = qMn;
-  ASrp[co] = abs(qMx)<abs(cO) ? (qMx*3+cO)>>2 : (qMx+cO)>>1; }
-void KRadonShannon( tBS_Val **A8, const tBS_Val *AOrg, tBS_Val *ADev, tBS_Val *ABlr, tBS_Val *ASrp ) {
-  kRadonShannon<<<xG,xB>>>( xw, xh, A8[0], A8[1], A8[2], A8[3], A8[4], A8[5], A8[6], A8[7], AOrg, ADev, ABlr, ASrp ); }
+// Radon_statistics "proc BC_RadonStt8"
+#define mcRLap( A0, A1 ) { int qV0 = A0[co], qV1 = A1[co]; qZ += mcsign(1,qV0); qZ += mcsign(1,qV1); qD += abs(qV0-qV1); }
+__global__ void kRadonLap8( int AW, int AH, tBS_Val *A0, const tBS_Val *A1, const tBS_Val *A2, const tBS_Val *A3,
+  const tBS_Val *A4, const tBS_Val *A5, const tBS_Val *A6, const tBS_Val *A7, tBS_Val *ALap ) { mcEnter0(); int qZ = 0, qD = 0;
+  mcRLap( A0, A4 ); mcRLap( A1, A5 ); mcRLap( A2, A6 ); mcRLap( A3, A7 ); ALap[co] = (int)(qZ*sqrt((float)qD)); }
+#define mcRSig( A ) qZ += mcsign(1,A0[co])
+__global__ void kRadonSig8( int AW, int AH, tBS_Val *A0, const tBS_Val *A1, const tBS_Val *A2, const tBS_Val *A3,
+  const tBS_Val *A4, const tBS_Val *A5, const tBS_Val *A6, const tBS_Val *A7, tBS_Val *ALap ) { mcEnter0(); int qZ = 0;
+  mcRSig( A0 ); mcRSig( A1 ); mcRSig( A2 ); mcRSig( A3 ); mcRSig( A4 ); mcRSig( A5 ); mcRSig( A6 ); mcRSig( A7 ); ALap[co] = qZ; }
+#define mcRDev( A0, A1 ) qD += abs(A0[co]-A1[co])
+__global__ void kRadonDev8( int AW, int AH, tBS_Val *A0, const tBS_Val *A1, const tBS_Val *A2, const tBS_Val *A3,
+  const tBS_Val *A4, const tBS_Val *A5, const tBS_Val *A6, const tBS_Val *A7, tBS_Val *ALap ) { mcEnter0(); int qD = 0;
+  mcRDev( A0, A4 ); mcRDev( A1, A5 ); mcRDev( A2, A6 ); mcRDev( A3, A7 ); ALap[co] = qD>>2; }
+#define mcRSum( A ) qZ += mcsign(1,A0[co])
+__global__ void kRadonSum8( int AW, int AH, tBS_Val *A0, const tBS_Val *A1, const tBS_Val *A2, const tBS_Val *A3,
+  const tBS_Val *A4, const tBS_Val *A5, const tBS_Val *A6, const tBS_Val *A7, tBS_Val *ALap ) { mcEnter0(); int qZ = 0;
+  mcRSum( A0 ); mcRSum( A1 ); mcRSum( A2 ); mcRSum( A3 ); mcRSum( A4 ); mcRSum( A5 ); mcRSum( A6 ); mcRSum( A7 ); ALap[co] = qZ>>3; }
+void KRadonStt8( tBS_Val **A, tBS_Val *ALap, int ATag ) { switch (ATag) { // -- Radon_statistics
+  case  1: kRadonSig8<<<xG,xB>>>( xw, xh, A[0], A[1], A[2], A[3], A[4], A[5], A[6], A[7], ALap ); break;
+  case  2: kRadonDev8<<<xG,xB>>>( xw, xh, A[0], A[1], A[2], A[3], A[4], A[5], A[6], A[7], ALap ); break;
+  case  3: kRadonSum8<<<xG,xB>>>( xw, xh, A[0], A[1], A[2], A[3], A[4], A[5], A[6], A[7], ALap ); break;
+  default: kRadonLap8<<<xG,xB>>>( xw, xh, A[0], A[1], A[2], A[3], A[4], A[5], A[6], A[7], ALap ); }; }
 
-__device__ inline int mcMimic( int ADat, int ALap ) { int qL = ALap, qV = abs(ADat); if (qL<0) qV = -qV; else if (!qL) qV = 0; return qV; }
-__global__ void kMimicLap( int AW, int AH, const tBS_Val *ADat, tBS_Val *ALap ) { mcEnter0(); ALap[co] = mcMimic( ADat[co], ALap[co] ); }
-__global__ void kMimicDat( int AW, int AH, const tBS_Val *ALap, tBS_Val *ADat ) { mcEnter0(); ADat[co] = mcMimic( ADat[co], ALap[co] ); }
-__global__ void kVMimicNZ( int AW, int AH, tBS_Val *ADat, int AV ) { mcEnter0(); if (ADat[co]) ADat[co] = AV; }
-void KMimicLap( const tBS_Val *ADat, tBS_Val *ALap ) { kMimicLap<<<xG,xB>>>( xw, xh, ADat, ALap ); }
-void KMimicDat( const tBS_Val *ALap, tBS_Val *ADat ) { kMimicDat<<<xG,xB>>>( xw, xh, ALap, ADat ); }
-void KVMimicNZ( tBS_Val *ADat, int AV ) { kVMimicNZ<<<xG,xB>>>( xw, xh, ADat, AV ); }
-
-__global__ void kRngLapByConductor( int AW, int AH, const tBS_Val *ACnd, tBS_Val *ALap ) {
-  mcEnter0(); int qC = ACnd[co], qL = ALap[co]; if (qC<abs(qL)) ALap[co] = mcsign( qC, qL ); }
-void KRngLapByConductor( const tBS_Val *ACnd, tBS_Val *ALap ) { kRngLapByConductor<<<xG,xB>>>( xw, xh, ACnd, ALap ); }
-
-__global__ void kRidgeByConductors( int AW, int AH, tBS_Val *ARdg, const tBS_Val *ACDev, const tBS_Val *ACDer0, const tBS_Val *ACDer1 ) {
-  mcEnter0();  int cDev = ACDev[co], cDer = __max(ACDer0[co],ACDer1[co]), qV = cDev-cDer; ARdg[co] = qV<=0 ? 0 : mcsign(qV,ARdg[co]); }
-void KRidgeByConductors( tBS_Val *ARdg, const tBS_Val *ACDev, const tBS_Val *ACDer0, const tBS_Val *ACDer1 ) {
-  kRidgeByConductors<<<xG,xB>>>( xw, xh, ARdg, ACDev, ACDer0, ACDer1 ); }
-
+//=========== Radon Split ============
+//=====================================
 // MxLapStd with ~extended_limbo; BS_Ut3.cpp,_MxLapXLimbo
 #define mcMxLapXLimbo1( A ) { int v = A[co]; if (abs(qM)<abs(v)) qM = v; qA += v; } // ~common maxlap
 __device__ inline int imcMxLapXLimbo2( int L, int S, int M, int A, int K, int TG ) {
@@ -381,28 +354,125 @@ void KMxLapAutOscMsk( tBS_Val **ATs, int ANDD ) {
   if (ANDD==4) kMxLapXAutOscMsk4<<<xG,xB>>>( xw, xh, ATs[0], ATs[1], ATs[2], ATs[3] ); else
   kMxLapXAutOscMsk8<<<xG,xB>>>( xw, xh, ATs[0], ATs[1], ATs[2], ATs[3], ATs[4], ATs[5], ATs[6], ATs[7] ); }
 
+// jLap1 in BS_Ut2.cpp 
+__global__ void kRDNLap1( int AW, int AH, const tBS_Val *AOrg, const tBS_Val *AAve, tBS_Val *ALap, int ASh ) { 
+  mcEnter0(); int qOrg = AOrg[co], qLap = AAve[co]-qOrg, qo; 
+  qo = co-ASh; if (qo>0)     { int qLap1 = AAve[qo]-qOrg; if (abs(qLap)>abs(qLap1)) qLap = qLap1; };
+  qo = co+ASh; if (qo<AW*AH) { int qLap1 = AAve[qo]-qOrg; if (abs(qLap)>abs(qLap1)) qLap = qLap1; };
+  ALap[co] = qLap; }
+void KRDNLap1( const tBS_Val *AOrg, tBS_Val *ADat, tBS_Val *ATmp, int ASh )  { // // Dat_inp:Ave; Dat_out:Ave-Org
+  kRDNLap1<<<xG,xB>>>( xw, xh, AOrg, ADat, ATmp, ASh ); cudaMemcpy( ADat, ATmp, xw*xh*cBS_Sz, cudaMemcpyDeviceToDevice ); }
+
+// imccpb_RDLimK in BS_Ut2.cpp; old code used ~"LimK*(Mx-Mn)/2"; this code uses "LimK*0.6"
+#define mcRDLimKA( A0, A4 ) qDe += abs(A0[co]-A4[co])
+#define mcRDLimKB( A ) { int qv = A[co]; if (qMn>qv) qMn = qv; else if (qMx<qv) qMx = qv; qAv += qv; qCS += mcsign(1,qv); }
+__global__ void kRDLimK( int AW, int AH, int AThrLg, float ALimK, tBS_Val *ANLA, tBS_Val *ANLC,
+  tBS_Val *A0, tBS_Val *A1, tBS_Val *A2, tBS_Val *A3, tBS_Val *A4, tBS_Val *A5, tBS_Val *A6, tBS_Val *A7 ) {
+  // inp:8 vals "Blr(Org,rad,dir]-Org"; out#0:Ave-Org, #1:Img-Org
+  // "De=0,CS=0": Ave=sum(Blr)/8 (most blur)
+  // "De=Thr,CS=8": Ave=(Blr_min+Blr_max)/2 (ridges)
+  mcEnter0(); int qDe = 0; mcRDLimKA( A0, A4 ); mcRDLimKA( A1, A5 ); mcRDLimKA( A2, A6 ); mcRDLimKA( A3, A7 );
+  int qMn = A0[co], qMx = qMn, qAv = qMn, qCS = mcsign(1,qMn); // "CS" is count of signs
+  mcRDLimKB( A1 ); mcRDLimKB( A2 ); mcRDLimKB( A3 ); mcRDLimKB( A4 ); mcRDLimKB( A5 ); mcRDLimKB( A6 ); mcRDLimKB( A7 ); 
+  qCS = abs(qCS); qDe = qDe*(qCS+1)>>5; const int cDeMx = 1<<AThrLg; if (qDe>cDeMx) qDe = cDeMx;
+  qAv >>= 3; qAv += (((qMn+qMx)>>1)-qAv)*qDe>>AThrLg;
+  int qAa = abs(qAv)-(int)((qMx-qMn)*ALimK*(qCS+4)); // bigger lap_limit at CS=8
+  if (qAa<=0) qAa = 0; else if (qAv<0) qAa = -qAa; ANLA[co] = qAv; ANLC[co] = qAa; }
+
+void KRDLimK( int AThrLg, float ALimK, tBS_Val *ANLA, tBS_Val *ANLC, tBS_Val **AA ) { // -- Radon Despeckle core
+  kRDLimK<<<xG,xB>>>( xw, xh, AThrLg, ALimK*0.6f/(1<<4), ANLA, ANLC, AA[0], AA[1], AA[2], AA[3], AA[4], AA[5], AA[6], AA[7] ); }
+
+// imccpb_RDNoise in BS_Ut2.cpp for 'BC_Noise' in BS_Ut1.cpp
+__global__ void kRDNoise( int AW, int AH, int cThrLg, int cReg, tBS_Val *A0, const tBS_Val *A1, const tBS_Val *A2, const tBS_Val *A3,
+  const tBS_Val *A4, const tBS_Val *A5, const tBS_Val *A6, const tBS_Val *A7, tBS_Val *ANoise ) {
+  mcEnter0(); tBS_Val qDat8[8] = { A0[co], A1[co], A2[co], A3[co], A4[co], A5[co], A6[co], A7[co] };
+  // inp:eight values "Blr(Org,rad,dir]-Org"; out:"basic RadonShannon_noise.
+  // "RadonDeviation~=0":max_noise (i.e subtract thick lap), ">=1 shl ThrLg":min_noise (i.e. subtract thin lap)
+  int qD = 0; for (int qi2=0;qi2<4;qi2++) qD += abs(qDat8[qi2]-qDat8[qi2+4]);
+  if (!qD) { ANoise[co] = qDat8[0]; return; }; int qN = 8-(qD>>cThrLg);
+  if (qN==8) { ANoise[co] = mcSum<tBS_Val,8>( qDat8 )/(8+cReg); return; };
+  if (qN<1) qN = 1; int qZ = 0; for (int qi4=0;qi4<qN;qi4++) { int qMnJ = 0, qMn = qDat8[qi4];
+    for (int qj=qi4+1;qj<8;qj++) { int qV = qDat8[qj]; if (abs(qMn)>abs(qV)) { qMn = qV; qMnJ = qj; }; }; // for j
+    if (qMnJ) qDat8[qMnJ] = qDat8[qi4]; qZ += qMn; }; ANoise[co] = qZ/(qN+cReg); } // for i4
+void KRDNoise( int AThrLg, int AReg, tBS_Val **A8, tBS_Val *ANoise ) {
+  kRDNoise<<<xG,xB>>>( xw, xh, AThrLg, AReg, A8[0], A8[1], A8[2], A8[3], A8[4], A8[5], A8[6], A8[7], ANoise ); }
+
+// BS2_RDNoiseNaive in BS_Ut0.cpp for 'BC_NoiseNaive' in BS_Ut1.cpp
+#define mcRDNNai( A ) { int qV = A[co]; if (abs(qM)>abs(qV)) qM = qV; }
+__global__ void kRDNoiseNaive( int AW, int AH, tBS_Val *A0, const tBS_Val *A1, const tBS_Val *A2, const tBS_Val *A3,
+  const tBS_Val *A4, const tBS_Val *A5, const tBS_Val *A6, const tBS_Val *A7, tBS_Val *ANoise ) { mcEnter0(); int qM = A0[co];
+  mcRDNNai( A1 ); mcRDNNai( A2 ); mcRDNNai( A3 ); mcRDNNai( A4 ); mcRDNNai( A5 ); mcRDNNai( A6 ); mcRDNNai( A7 ); ANoise[co] = qM; }
+void KRDNoiseNaive( tBS_Val **A8, tBS_Val *ANoise ) {
+  kRDNoiseNaive<<<xG,xB>>>( xw, xh, A8[0], A8[1], A8[2], A8[3], A8[4], A8[5], A8[6], A8[7], ANoise ); }
+
+// filter RadonShannon_noise
+__global__ void kRDNoiseFltr2( int AW, int AH, tBS_Val *ABas, const tBS_Val *ALim ) { mcEnter0(); int qV0 = ABas[co], qV1 = ALim[co];
+  if (qV0*qV1<=0) { ABas[co] = 0; return; }; qV1 <<= 1; if (abs(qV0)<=abs(qV1)) return; ABas[co] = qV1; };
+void KRDNoiseFltr2( tBS_Val *ABas, const tBS_Val *ALim ) { kRDNoiseFltr2<<<xG,xB>>>( xw, xh, ABas, ALim ); }
+
+// quadrature signed RadonDeviation "proc BS3_RDQsMorph"
+// BS_Ut2.cpp cpb_RDQuadLap
+__global__ void kRDQuadLap( int AW, int AH, tBS_Val *A0, tBS_Val *A1, tBS_Val *A2, tBS_Val *A3, tBS_Val *A4, tBS_Val *A5, tBS_Val *A6, tBS_Val *A7 ) {
+  mcEnter0(); tBS_Val *qDat[8] = {A0,A1,A2,A3,A4,A5,A6,A7}; int qZ = 0, qDe[4]; for (int qi2=0;qi2<4;qi2++) {
+    int v0 = qDat[qi2][co]; qZ += v0; int v4 = qDat[qi2+4][co]; qZ += v4; qDe[qi2] = (abs(v0-v4)<<8)|qi2; };
+  mcSortBDe<int,4,2>( qDe ); for (int qi4=0;qi4<4;qi4++) qDat[qi4][co] = 0; qZ = mcsign(1,-qZ); // minus for inverted input
+  for (int qi6=0;qi6<2;qi6++) { int u = qDe[qi6]; qDat[u&7][co] = qZ*(u>>8); }; }
+void KRDQuadLap( tBS_Val **A8 ) { kRDQuadLap<<<xG,xB>>>( xw, xh, A8[0], A8[1], A8[2], A8[3], A8[4], A8[5], A8[6], A8[7] ); } // icpb_RDQuadLap
+// BS_Ut2.cpp QuadLapChoice
+__global__ void kRDQuadLapChoice( int AW, int AH, tBS_Val *AQL, const tBS_Val *ABlr0, const tBS_Val *ABlr1 ) {
+  mcEnter0(); int qV = AQL[co]; AQL[co] = mcsign( 511, abs(ABlr0[co]-qV)-abs(ABlr1[co]-qV) ); };
+void KRDQuadLapChoice( tBS_Val *AQL, const tBS_Val *ABlr0, const tBS_Val *ABlr1 ) { kRDQuadLapChoice<<<xG,xB>>>( xw, xh, AQL, ABlr0, ABlr1 ); } // iRDQuadLapChoice
+// BS_Ut2.cpp QuadLapChoose
+__global__ void kRDQuadLapChoose( int AW, int AH, tBS_Val *AChoice, const tBS_Val *ABlr0, const tBS_Val *ABlr1, int AT ) {
+  mcEnter0(); int qV = AChoice[co]; if (abs(qV)<99) { AChoice[co] = 0; return; };
+  qV = qV<0?ABlr0[co]:ABlr1[co]; if (qV>-AT && qV<AT) qV = 0; AChoice[co] = qV; };
+void KRDQuadLapChoose( tBS_Val *AChoice, const tBS_Val *ABlr0, const tBS_Val *ABlr1, int AT ) { kRDQuadLapChoose<<<xG,xB>>>( xw, xh, AChoice, ABlr0, ABlr1, AT ); }
+
+// RadonMinMax_Shannon "proc BS3_RadonMM"
+// BS_Ut2.cpp cpb_RadonShannon for 'BS3_RadonMM'
+#define mcRadonMMLd( U0, U1 ) { qV0 = U0[co]; qV1 = U1[co]; }
+#define mcRadonMM( V ) { if (qMn>V) qMn = V; else if (qMx<V) qMx = V; }
+#define mcRadonMMShann() { int d = abs(qV0-qV1); if (d>255) d = 255; qD += d; qZ += (qV0+qV1)*d; }
+__global__ void kRadonMM( int AW, int AH, tBS_Val *A0, tBS_Val *A1, tBS_Val *A2, tBS_Val *A3, tBS_Val *A4,
+  tBS_Val *A5, tBS_Val *A6, tBS_Val *A7, const tBS_Val *AOrg, tBS_Val *ADev, tBS_Val *ABlr, tBS_Val *ASrp ) {
+  mcEnter0(); int qV0, qV1, qMn, qMx, qD = 0, qZ = 0;
+  mcRadonMMLd( A0, A4 ); qMn = qMx = qV0;  mcRadonMM( qV1 ); mcRadonMMShann();
+  mcRadonMMLd( A1, A5 ); mcRadonMM( qV0 ); mcRadonMM( qV1 ); mcRadonMMShann();
+  mcRadonMMLd( A2, A6 ); mcRadonMM( qV0 ); mcRadonMM( qV1 ); mcRadonMMShann();
+  mcRadonMMLd( A3, A7 ); mcRadonMM( qV0 ); mcRadonMM( qV1 ); mcRadonMMShann();
+  ADev[co] = qD; ABlr[co] = qZ/((qD<<1)+1);
+  const int cO = AOrg[co]; if (abs(qMx)<abs(qMn)) qMx = qMn;
+  ASrp[co] = abs(qMx)<abs(cO) ? (qMx*3+cO)>>2 : (qMx+cO)>>1; }
+void KRadonMM( tBS_Val **A8, const tBS_Val *AOrg, tBS_Val *ADev, tBS_Val *ABlr, tBS_Val *ASrp ) {
+  kRadonMM<<<xG,xB>>>( xw, xh, A8[0], A8[1], A8[2], A8[3], A8[4], A8[5], A8[6], A8[7], AOrg, ADev, ABlr, ASrp ); }
+
+//========== CUDA mid-level commons ==========
+//============================================
+__device__ inline int mcMimic( int ADat, int ALap ) { int qL = ALap, qV = abs(ADat); if (qL<0) qV = -qV; else if (!qL) qV = 0; return qV; }
+__global__ void kMimicLap( int AW, int AH, const tBS_Val *ADat, tBS_Val *ALap ) { mcEnter0(); ALap[co] = mcMimic( ADat[co], ALap[co] ); }
+__global__ void kMimicDat( int AW, int AH, const tBS_Val *ALap, tBS_Val *ADat ) { mcEnter0(); ADat[co] = mcMimic( ADat[co], ALap[co] ); }
+__global__ void kVMimicNZ( int AW, int AH, tBS_Val *ADat, int AV ) { mcEnter0(); if (ADat[co]) ADat[co] = AV; }
+void KMimicLap( const tBS_Val *ADat, tBS_Val *ALap ) { kMimicLap<<<xG,xB>>>( xw, xh, ADat, ALap ); }
+void KMimicDat( const tBS_Val *ALap, tBS_Val *ADat ) { kMimicDat<<<xG,xB>>>( xw, xh, ALap, ADat ); }
+void KVMimicNZ( tBS_Val *ADat, int AV ) { kVMimicNZ<<<xG,xB>>>( xw, xh, ADat, AV ); }
+
+__global__ void kRngLapByConductor( int AW, int AH, const tBS_Val *ACnd, tBS_Val *ALap ) {
+  mcEnter0(); int qC = ACnd[co], qL = ALap[co]; if (qC<abs(qL)) ALap[co] = mcsign( qC, qL ); }
+void KRngLapByConductor( const tBS_Val *ACnd, tBS_Val *ALap ) { kRngLapByConductor<<<xG,xB>>>( xw, xh, ACnd, ALap ); }
+
+__global__ void kRidgeByConductors( int AW, int AH, tBS_Val *ARdg, const tBS_Val *ACDev, const tBS_Val *ACDer0, const tBS_Val *ACDer1 ) {
+  mcEnter0();  int cDev = ACDev[co], cDer = __max(ACDer0[co],ACDer1[co]), qV = cDev-cDer; ARdg[co] = qV<=0 ? 0 : mcsign(qV,ARdg[co]); }
+void KRidgeByConductors( tBS_Val *ARdg, const tBS_Val *ACDev, const tBS_Val *ACDer0, const tBS_Val *ACDer1 ) {
+  kRidgeByConductors<<<xG,xB>>>( xw, xh, ARdg, ACDev, ACDer0, ACDer1 ); }
+
+//======== kernels beside _Ut01.cpp =========
+//===========================================
 // general despeckle (refers both median and average); BS_Ut6.cpp,_DespeckleCUDA
 __global__ void kDespeckle( int AW, int AH, int AThr, tBS_Val *ADat, const tBS_Val *AMed, const tBS_Val *AAve ) { mcEnter0();
   int qV = ADat[co], qV1 = AMed[co], qV2 = AAve[co]; qV1 -= qV; qV2 -= qV;
   int qD = abs(qV1)<abs(qV2)?qV1:qV2, qA = abs(qD)-AThr; if (qA<=0) return;
   if (qA>AThr) qA = AThr; qA >>= 2; if (qD>0) qA = -qA; ADat[co] = qV+qD+qA; }
 void KDespeckle( int AThr, tBS_Val *ADat, const tBS_Val *AMed, const tBS_Val *AAve ) { kDespeckle<<<xG,xB>>>( xw, xh, AThr, ADat, AMed, AAve ); }
-
-// BS_Ut6.cpp mccpb_RadonDespeckle; BS_Ut6.cpp,_DePoisson{iRadonDespeckle_CUDA}
-#define mcRadonM1( A ) { int qv = A[co]; if (qMn>qv) qMn = qv; else if (qMx<qv) qMx = qv; qAv += qv; }
-__global__ void kRadonDespeckle( int AW, int AH, float ALimK, tBS_Val *ADat, tBS_Val *AAve,
-  tBS_Val *A0, tBS_Val *A1, tBS_Val *A2, tBS_Val *A3, tBS_Val *A4, tBS_Val *A5, tBS_Val *A6, tBS_Val *A7 ) {
-  mcEnter0(); int qMn = A0[co], qMx = qMn, qAv = qMn, qNDD;
-  mcRadonM1( A1 ); if (!A2) { qNDD = 2; goto labCalc; };
-  mcRadonM1( A2 ); mcRadonM1( A3 ); if (!A4) { qNDD = 4; goto labCalc; };
-  mcRadonM1( A4 ); mcRadonM1( A5 ); if (!A6) { qNDD = 6; goto labCalc; };
-  mcRadonM1( A6 ); mcRadonM1( A7 ); qNDD = 8;
-  labCalc: qAv /= qNDD; int qV0 = ADat[co];
-  qMn = qAv+(int)(ALimK*(qMn-qAv)); if (qV0<=qMn) { qV0 = qMn; goto labLeave; };
-  qMx = qAv+(int)(ALimK*(qMx-qAv)); if (qV0>qMx) qV0 = qMx; labLeave:
-  ADat[co] = qV0-qAv; AAve[co] = qAv; }
-void KRadonDespeckle( float ALimK, tBS_Val *ADat, tBS_Val *AAve, tBS_Val **AA ) {
-  kRadonDespeckle<<<xG,xB>>>( xw, xh, ALimK, ADat, AAve, AA[0], AA[1], AA[2], AA[3], AA[4], AA[5], AA[6], AA[7] ); }
 
 // BS_Ut6.cpp icpl_ScrapeGrid
 // Empirically emphasizes symmetric laplacians ~"--+--", "-+++-";
@@ -421,7 +491,7 @@ __device__ int iScrapeGrid4( int AW, const tBS_Val *A0, const tBS_Val *A1, const
 __global__ void kScrapeGrid( int AW, int AH, tBS_Val *A0, const tBS_Val *A1, const tBS_Val *A2,
   const tBS_Val *A3, const tBS_Val *A4, const tBS_Val *A5, const tBS_Val *A6, const tBS_Val *A7 ) {
   mcEnter0(); if ((cx<2)||(cx>=AW-2)||(cy<2)||(cy>=AH-2)) { A0[co] = 0; return; }; 
-  // summary hypo_grid estimates as ~"{scrape(R=1)*3+scrape(R=2)*2}/5"
+  // summary hypo_grid estimates as ~"{scrape(R=1)*3+scrape(R=2)*2}/5" (might adjust divider agains CPU)
   A0[co] = (iScrapeGrid4(AW,A0+co,A1+co,A2+co,A3+co)*3+iScrapeGrid4(AW,A4+co,A5+co,A6+co,A7+co)*2)/5; }
 void KScrapeGrid( tBS_Val **AA ) { // estimate "summary hypothetical grid"
   // inp #0..3:lap(R=1), #4..7:lap(R=2); out #0:sum_hypo_grid

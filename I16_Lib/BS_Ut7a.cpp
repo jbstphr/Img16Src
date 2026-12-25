@@ -1,6 +1,5 @@
-// I16_Ut7a.cpp : collimator-estimation (CPU-only)
+// VPF_Ut7a.cpp : collimator-estimation (CPU-only)
 // by S.B.
-
 #include "stdafx.h"
 #include "math.h"
 #include "BS_Cmn.h"
@@ -16,7 +15,7 @@
 static int ixCollimatorEnabled = 0; int BS7a_CollimatorEnabled() { return ixCollimatorEnabled; } // -- >0:is enabled
 
 // Input & output for "process mskGDi by ixGDi:
-void BS7a_CollimatorLoad( GIniFile *AF ) { // load estimation parameters (called by I16_Init)
+void BS7a_CollimatorLoad( GIniFile *AF ) { // load estimation parameters (called by VPF_Init)
   ixCollimatorEnabled = atoi( AF->SGetStr( "nEnabled", "0" ) ); if (ixCollimatorEnabled<=0) return;
 }
 

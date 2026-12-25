@@ -9,9 +9,9 @@ static void jUnSharpLoad( GIniFile *AF, tUnSharp *AUS, tUnSharpAdjs *AUSA,
   if (!AUS->rEnabled) return;
   // fields of tUnSharp
   memset( AUSA, 0, sizeof(tUnSharpAdjs) ); // mainly USA.N := 0
-  jjUSkey( AF, 1, AUS->rDeR, "nDeG1", "Thr" );
+  jjUSkey( AF, 1, AUS->rDeG, "nDeG1", "Thr" );
   jjUSkey( AF, 4, AUS->fDeG, "fDeG4", "Gamma Kgr KnP KSnP" );
-  jjUSkey( AF, 1, AUS->rDeR, "nDeR1", "RadR" );
+  jjUSkey( AF, 2, AUS->rDeR, "nDeR2", "RadR LgR" );
   jjUSkey( AF, 3, AUS->fDeR, "fDeR3", "KR KU Kmf" );
   jjUSkey( AF, 4, AUS->fDeD, "fDeD4", "A+a* A+l* L+a* L+l*" );
   jjUSkey( AF, 4, AUS->rDeN, "nDeN4", "RadN LgN RadN2 ZN2" );
@@ -61,7 +61,7 @@ static void jUnSharpLoad( GIniFile *AF, tUnSharp *AUS, tUnSharpAdjs *AUSA,
 static const tUnSharp cUS01 = { true, // pano x2717x1372/111.raw ~#1
   {28}, // des_Thr
   {0, 0, 1.5f, 0.6f}, // des_Gamma des_Kgr des_KnP des_KSnP
-  {8}, // des_RadR
+  {8, 9}, // des_RadR des_LgR
   {0.7f, 1.0f, 2.2f}, // des_KR des_KU des_Kmf
   {0, 0.1f, 3.0f, -1.0f}, // A+a* A+l* L+a* L+l*
   {9, 108, 7, 22}, // des_RadN des_LgN des_RadN2 des_ZN2
@@ -96,11 +96,11 @@ static const tUnSharp cUS01 = { true, // pano x2717x1372/111.raw ~#1
 };
 
 static tUnSharp cUS03 = { true, // cephalo-SAA x2289x2592/01.raw ~#3
-  {2}, // des_Thr
-  {0, 0, 0, 0.8f}, // des_Gamma des_Kgr des_KnP des_KSnP
-  {5}, // des_RadR
-  {0.6f, -1.0f, 0.5f}, // des_KR des_KU des_Kmf
-  {-0.7f, 0.0f, 1.0f, -0.8f}, // A+a* A+l* L+a* L+l*
+  {3}, // des_Thr
+  {0, 0, 1.0f, 0.8f}, // des_Gamma des_Kgr des_KnP des_KSnP
+  {5, 9}, // des_RadR des_LgR
+  {1.0f, -1.0f, 0.5f}, // des_KR des_KU des_Kmf
+  {-0.5f, 0.1f, 1.0f, 0.0f}, // A+a* A+l* L+a* L+l*
   {0, 0, 0, 0}, // des_RadN des_LgN des_RadN2 des_ZN2
   {0.0f, 0.0f}, // des_KN des_KN2
   {0, 0, 0}, // des_RadSnP des_r0SnP des_r1SnP
@@ -129,50 +129,50 @@ static tUnSharp cUS03 = { true, // cephalo-SAA x2289x2592/01.raw ~#3
   {0, 0.5f, 0.1f}, // n_Z
   {1.0f, 0.0f, 33.0f, -1.0f}, // s_Za
   {1.1f, 1.0f, 17.0f}, // s_Zb
-  {0.2f,3E-3f,1E-5f}, // u_BlOuDG u_Air0Mn u_Air1Mn
+  {0.2f, 3E-3f, 1E-5f}, // u_BlOuDG u_Air0Mn u_Air1Mn
 };
 
-static const tUnSharp cUS05 = { true, // low Poisson x1610x2220/e21.raw
+static const tUnSharp cUS05 = { true, // canines x1610x2220/e21.raw
   {12}, // des_Thr
-  {1.5f, 0, 2.0f, 0.48f}, // des_Gamma des_Kgr des_KnP des_KSnP
-  {7}, // des_RadR
-  {0.5f, -1, 3.3f}, // des_KR des_KU des_Kmf
-  {0.33f, 0.0f, 2.0f, -1.1f}, // A+a* A+l* L+a* L+l*
-  {10, 7, 7, 99}, // des_RadN des_LgN des_RadN2 des_ZN2
-  {1.2f, 1.6f}, // des_KN des_KN2
+  {1.5f, 0, 2.2f, 0.55f}, // des_Gamma des_Kgr des_KnP des_KSnP
+  {7, 9}, // des_RadR des_LgR
+  {0.8f, -1, 1.0f}, // des_KR des_KU des_Kmf
+  {0.44f, 0.0f, 0.66f, -0.9f}, // A+a* A+l* L+a* L+l*
+  {-8, 7, 9, 33}, // des_RadN des_LgN des_RadN2 des_ZN2
+  {1.2f, 1.5f}, // des_KN des_KN2
   {0, 0, 0}, // des_RadSnP des_r0SnP des_r1SnP
-  {-25, 0, 2}, // mgn_Msk mgn_Bev mgn_Cor "144 for 2.0 810x1100"
+  {-25, 0, 2}, // mgn_Msk mgn_Bev mgn_Cor "144 for 2.0 810x1100", "2 or 4"
   {1, 3, 8, 22, 66, 33}, // a_RadHF a_RadMM a_TGMM a_ZMM a_Lim a_LimP
-  {1.0f, 0.0f, 33.3f, 1.25f, 0.55f}, // a_KHF a_KMM a_KAO a_KCPU a_DnSpDi
+  {2.0f, 0.66f, 9.9f, 1.25f, 0.55f}, // a_KHF a_KMM a_KAO a_KCPU a_DnSpDi
   {1.0f, 2.0f, 0.5f}, // b_GammaSpa b_GammaCLA b_GammaAtt
-  {2, 3, 4}, // c_RadBas c_RadBig c_RadMM
+  {1, 3, -6}, // c_RadBas c_RadBig c_RadMM
   {0.0f, 0.3f, 0.5f}, // c_RefBig c_DelBig c_KMM
   {6, 33}, // d_Blk d_Blr
   {0.0f, 0.72f, 0.42f}, // d_BodyOne d_ExtMn d_ExtMx
   {7, 7, 128, 0}, // e_Blk e_Blr e_Lim e_Zero
   {3.0f, 0.07f, 0.07f, 1.01f}, // f_Att f_EmLthn f_EmLedg f_MxLbias
-  {{ 0.0f, 1.0f, 0.0f},  // f_K#a ~GSh
-   { 1.0f, 2.0f, 1.0f},  //    #b ~GDi <opt>
-   { 1.0f, 1.0f,-1.5f}}, //    #c ~Thn <opt>
+  {{ 0.0f, 1.0f, 0.0f},   // f_K#a ~GSh
+    { 1.0f, 2.0f, 1.0f},  //    #b ~GDi <opt>
+    { 1.0f, 1.0f,-1.5f}}, //    #c ~Thn <opt>
   {{-111,1111,  0,123,  2},  // f_C#a mskThn
-   {   0, 888, 99,  0,104},  //    #b mskThk
-   {-555,3333,222,  0,102},  //    #c mskGDi
-   {   0, 400, 55,  0,  1}}, //    #d mskEdg
+    {   0, 888, 99,  0,104},  //    #b mskThk
+    {-555,3333,222,  0,102},  //    #c mskGDi
+    {   0, 400, 55,  0,  1}}, //    #d mskEdg
   {333, 0}, // h_Lim h_LimP
   {8, 8, 1, 0}, // j_RadMM j_RadMMO j_RadENm j_Lim
   {1.7f, 0.25f}, // j_KMM j_ENm
   {2, 4, 99}, // l_RadHess l_RadMM l_Lim
-  {0.5f, 0.15f, 0.7f}, // l_KEdg l_KRdg l_KMM
+  {2.0f, 0.1f, 0.7f}, // l_KEdg l_KRdg l_KMM
   {0.15f, 0.15f, 0.15f}, // n_Z
-  {0.5f, 0.5f, 30.0f, 1.0f}, // s_Za
-  {0.44f, 0.3f, 2.6f}, // s_Zb
-  {0.2f,3E-3f,1E-5f}, // u_BlOuDG u_Air0Mn u_Air1Mn
+  {0.5f, 0.5f, 26.0f, -0.05f}, // s_Za
+  {0.55f, -0.05f, 2.3f}, // s_Zb
+  {0.2f, 3E-3f, 1E-5f}, // u_BlOuDG u_Air0Mn u_Air1Mn
 };
 
-static const tUnSharp cUS06 = { true, // molar XSen x1610x2220
+static const tUnSharp cUS06 = { true, // XSensor x1610x2220
   {11}, // des_Thr
   {1.5f, 0, -0.7f, 0.2f}, // des_Gamma des_Kgr des_KnP des_KSnP
-  {11}, // des_RadR
+  {11, 9}, // des_RadR des_LgR
   {0.27f, 0.05f, 1.0f}, // des_KR des_KU des_Kmf
   {-1.0f, 0.0f, 2.0f, -1.2f}, // A+a* A+l* L+a* L+l*
   {9, 107, 10, 44}, // des_RadN des_LgN des_RadN2 des_ZN2
@@ -203,21 +203,21 @@ static const tUnSharp cUS06 = { true, // molar XSen x1610x2220
   {0.1f, 0.4f, 0.0f}, // n_Z
   {0.3f, 0.7f, 17.0, 0.6f}, // s_Za
   {0.27f, 0.5f, 11.0f}, // s_Zb
-  {0.1f,3E-3f,1E-5f}, // u_BlOuDG u_Air0Mn u_Air1Mn
+  {0.1f, 3E-3f, 1E-5f}, // u_BlOuDG u_Air0Mn u_Air1Mn
 };
 
 static const tUnSharp cUS10 = { true, // lims
   {22}, // des_Thr
   {0, 0, 2.0f, 0.28f}, // des_Gamma des_Kgr des_KnP des_KSnP
-  {7}, // des_RadR
+  {6, 9}, // des_RadR des_LgR
   {0.33f, -1, 3.0f}, // des_KR des_KU des_Kmf
   {0.0f, 0.0f, 0.0f, -1.0f}, // A+a* A+l* L+a* L+l*
-  {6, 7, 4, 11}, // des_RadN des_LgN des_RadN2 des_ZN2
+  {5, 7, 4, 11}, // des_RadN des_LgN des_RadN2 des_ZN2
   {1.1f, 1.1f}, // des_KN des_KN2
   {-104, -123, 123}, // des_RadSnP des_r0SnP des_r1SnP
   {0, 0, 0}, // mgn_Msk mgn_Bev mgn_Cor
   {1, 8, 3, 1, 17, 34}, // a_RadHF a_RadMM a_TGMM a_ZMM a_Lim a_LimP
-  {4.0f, 2.0f, 0.0f, 1.14f, 0}, // a_KHF a_KMM a_KAO a_KCPU a_DnSpDi
+  {5.5f, 2.0f, 0.0f, 1.14f, 0}, // a_KHF a_KMM a_KAO a_KCPU a_DnSpDi
   {2.0f, 4.0f, 1.0f}, // b_GammaSpa b_GammaCLA b_GammaAtt
   {2, 3, 5}, // c_RadBas c_RadBig c_RadMM
   {0.0f, 0.0f, 0.5f}, // c_RefBig c_DelBig c_KMM
@@ -237,16 +237,16 @@ static const tUnSharp cUS10 = { true, // lims
   {1.0f, 0.0f}, // j_KMM j_ENm
   {2, 3, 77}, // l_RadHess l_RadMM l_Lim
   {5.0f, 0.0f, 0.6f}, // l_KEdg l_KRdg l_KMM
-  {0.0f, 0.0f, 0.0f}, // n_Z
+  {0.0f, 0.0f, 0.3f}, // n_Z
   {0.3f, 0.4f, 28.0f, 0.7f}, // s_Za
   {0.7f, 0.0f, 9.9f}, // s_Zb
-  {0.05f,3E-3f,1E-5f}, // u_BlOuDG u_Air0Mn u_Air1Mn
+  {0.05f, 3E-3f, 1E-5f}, // u_BlOuDG u_Air0Mn u_Air1Mn
 };
 
 static const tUnSharp cUS20 = { true, // torso lat (between skul lat & torso fr)
   {9}, // des_Thr
   {0, 0, 1.0f, 1.0f}, // des_Gamma des_Kgr des_KnP des_KSnP
-  {7}, // des_RadR
+  {7, 9}, // des_RadR des_LgR
   {0.3f, -1.0f, 1.0f}, // des_KR des_KU des_Kmf
   {-0.5f, 0, 0.0f, -1.0f}, // A+a* A+l* L+a* L+l*
   {0, 0, 0, 0}, // des_RadN des_LgN des_RadN2 des_ZN2
@@ -277,13 +277,13 @@ static const tUnSharp cUS20 = { true, // torso lat (between skul lat & torso fr)
   {0, 0.5f, 0.1f}, // n_Z
   {0.0f, 0.6f, 33.0f, 0.5f}, // s_Za
   {1.2f, 0.2f, 0.8f}, // s_Zb
-  {0.05f,3E-3f,1E-5f}, // u_BlOuDG u_Air0Mn u_Air1Mn
+  {0.05f, 3E-3f, 1E-5f}, // u_BlOuDG u_Air0Mn u_Air1Mn
 };
 
 static const tUnSharp cUS22 = { true, // torso fr
   {9}, // des_Thr
   {0, 0, 1.0f, 0}, // des_Gamma des_Kgr des_KnP des_KSnP
-  {5}, // des_RadR
+  {5, 9}, // des_RadR des_LgR
   {0.7f, -1.0f, 2.0f}, // des_KR des_KU des_Kmf
   {0.3f, 0.03f, 3.0f, -0.85f}, // A+a* A+l* L+a* L+l*
   {6, 107, 7, 6}, // des_RadN des_LgN des_RadN2 des_ZN2
@@ -314,15 +314,15 @@ static const tUnSharp cUS22 = { true, // torso fr
   {0, 0.5f, 0.1f}, // n_Z
   {0.3f, 0.3f, 33.0f, 0.5f}, // s_Za
   {0.9f, 0.3f, 4.6f}, // s_Zb
-  {0.05f,3E-3f,1E-5f}, // u_BlOuDG u_Air0Mn u_Air1Mn
+  {0.05f, 3E-3f, 1E-5f}, // u_BlOuDG u_Air0Mn u_Air1Mn
 };
 
 static tUnSharp cUS30 = { true, // skull lat (~= torso lat)
   {9}, // des_Thr
-  {0, 0, 2.0f, 0}, // des_Gamma des_Kgr des_KnP0 des_KSnP
-  {5}, // des_RadR
+  {0, 0, 2.0f, 0.1f}, // des_Gamma des_Kgr des_KnP0 des_KSnP
+  {5, 9}, // des_RadR des_LgR
   {1.0f, 0.05f, 1.5f}, // des_KR des_KU des_Kmf
-  {1.0f, 0.1f, 3.0f, -1.0f}, // A+a* A+l* L+a* L+l*
+  {1.0f, 0.1f, 3.0f, -0.5f}, // A+a* A+l* L+a* L+l*
   {6, 107, 9, 9}, // des_RadN des_LgN des_RadN2 des_ZN2
   {1.4f, 1.2f}, // des_KN des_KN2
   {0, 0, 0}, // des_RadSnP des_r0SnP des_r1SnP
@@ -347,17 +347,17 @@ static tUnSharp cUS30 = { true, // skull lat (~= torso lat)
   {9, 5, 1, 0}, // j_RadMM j_RadMMO j_RadENm j_Lim
   {1.8f, 0.1f}, // j_KMM j_ENm
   {2, 5, 333}, // l_RadHess l_RadMM l_Lim
-  {1.0f, 0.1f, 0.5f}, // l_KEdg l_KRdg l_KMM
+  {0.5f, 0.1f, 0.5f}, // l_KEdg l_KRdg l_KMM
   {0, 0.5f, 0.1f}, // n_Z
   {0.7f, 0.0f, 33.0f, 1.0f}, // s_Za
   {0.9f, 0.3f, 4.0f}, // s_Zb
-  {0.05f,3E-3f,1E-6f}, // u_BlOuDG u_Air0Mn u_Air1Mn
+  {0.05f, 3E-3f, 1E-6f}, // u_BlOuDG u_Air0Mn u_Air1Mn
 };
 
 static tUnSharp cUS32 = { true, // skull fr
   {7}, // des_Thr
   {0, 0, 3.0f, 0}, // des_Gamma des_KnP des_KSnP
-  {6}, // des_RadR
+  {6, 9}, // des_RadR des_LgR
   {0.7f, 1.0f, 2.0f}, // des_KR des_KU des_Kmf
   {0.0f, 0.1f, 0.0f, -1.0f}, // A+a* A+l* L+a* L+l*
   {6, 107, 0, 0}, // des_RadN des_LgN des_RadN2 des_ZN2
@@ -388,13 +388,13 @@ static tUnSharp cUS32 = { true, // skull fr
   {0, 0.5f, 0.1f}, // n_Z
   {0.8f, 0.0f, 33.0f, 4.0f}, // s_Za
   {1.23f, 0.4f, 7.4f}, // s_Zb
-  {0.05f,3E-3f,1E-6f}, // u_BlOuDG u_Air0Mn u_Air1Mn
+  {0.05f, 3E-3f, 1E-6f}, // u_BlOuDG u_Air0Mn u_Air1Mn
 };
 
 static const tUnSharp cUS40 = { true, // chest,lung
   {27}, // des_Thr
   {5.0f, 0, 0, 0}, // des_Gamma des_Kgr des_KnP des_KSnP
-  {6}, // des_RadR
+  {6, 9}, // des_RadR des_LgR
   {1.8f, -1.0f, 1.0f}, // des_KR des_KU des_Kmf
   {-1.0f, 0, 0.0f, -1.0f}, // A+a* A+l* L+a* L+l*
   {0, 0, 0, 0}, // des_RadN des_LgN des_RadN2 des_ZN2
@@ -425,21 +425,21 @@ static const tUnSharp cUS40 = { true, // chest,lung
   {0, 0.5f, 0.1f}, // n_Z
   {0.7f, 0.3f, 8.0f, 0.5f}, // s_Za
   {1.0f, 0.2f, 1.5f}, // s_Zb
-  {0.05f,3E-3f,1E-5f}, // u_BlOuDG u_Air0Mn u_Air1Mn
+  {0.05f, 3E-3f, 1E-5f}, // u_BlOuDG u_Air0Mn u_Air1Mn
 };
 
 static const tUnSharp cUS70 = { true, // pipe x1472x2172ndt/2050.raw ~#70
   {111}, // des_Thr
   {0.0f, 0, 0.66f, 0}, // des_Gamma des_Kgr des_KnP 
-  {8}, // des_RadR
+  {8, 10}, // des_RadR des_LgR
   {0.5f, 0.05f, 1.2f}, // des_KR des_KU des_Kmf
   {-0.5f, 0.0f, 2.0f, -1.2f}, // A+a* A+l* L+a* L+l*
-  {11, 7, 0, 0}, // des_RadN des_LgN des_RadN2 des_ZN2
+  {-11, 7, 0, 0}, // des_RadN des_LgN des_RadN2 des_ZN2
   {1.0f, 1.0f}, // des_KN des_KN2
   {0, 0, 0}, // des_RadSnP des_r0SnP des_r1SnP
   {0, 0, 0}, // mgn_Msk mgn_Bev mgn_Cor
   {1, 7, -1, 0, 33, 111}, // a_RadHF a_RadMM a_TGMM a_ZMM a_Lim a_LimP
-  {2.0f, 0.5f, 17.0f, -0.8f, 0.0f}, // a_KHF a_KMM a_KAO a_KCPU a_DnSpDi
+  {2.0f, 0.5f, 17.0f, 0.7f, 0.0f}, // a_KHF a_KMM a_KAO a_KCPU a_DnSpDi
   {2.2f, 1.0f, 1.0f}, // b_GammaSpa b_GammaCLA b_GammaAtt
   {1, 3, 6}, // c_RadBas c_RadBig c_RadMM
   {0.0f, 0.0f, 0.4f}, // c_RefBig c_DelBig c_KMM
@@ -462,21 +462,21 @@ static const tUnSharp cUS70 = { true, // pipe x1472x2172ndt/2050.raw ~#70
   {0, 0.5f, 0.1f}, // n_Z
   {0.0f, 0.6f, 11.1f, 0.5f}, // s_Za
   {0.8f, 0.0f, 5.0f}, // s_Zb
-  {0.2f,3E-3f,1E-5f}, // u_BlOuDG u_Air0Mn u_Air1Mn
+  {0.2f, 3E-3f, 1E-5f}, // u_BlOuDG u_Air0Mn u_Air1Mn
 };
 
 static const tUnSharp cUS71 = { true, // PCB x2892x1920ndt/b03.raw 71 0888
   {-16}, // des_Thr
   {0, 0.7f, 0.7f, 0}, // des_Gamma des_Kgr des_KnP des_KSnP
-  {4}, // des_RadR
+  {4, 8}, // des_RadR des_LgR
   {0.3f, 0.1f, 1.0f}, // des_KR des_KU des_Kmf
-  {-0.6f, 0.1f, 0.8f, -0.8f}, // A+a* A+l* L+a* L+l*
-  {5, 106, 0, 0}, // des_RadN des_LgN des_RadN2 des_ZN2
+  {-0.5f, 0.1f, 0.8f, -0.8f}, // A+a* A+l* L+a* L+l*
+  {-5, 106, 0, 0}, // des_RadN des_LgN des_RadN2 des_ZN2
   {1.2f, 1.0f}, // des_KN des_KN2
   {0, 0, 0}, // des_RadSnP des_r0SnP des_r1SnP
   {0, 0, 0}, // mgn_Msk mgn_Bev mgn_Cor
   {1, 5, -1, 15, 0, 0}, // a_RadHF a_RadMM a_TGMM a_ZMM a_Lim a_LimP
-  {1.0f, 0.5f, 0.0f, 1.25f, 0.0f}, // a_KHF a_KMM a_KAO a_KCPU a_DnSpDi
+  {1.0f, 0.5f, 0.0f, 1.0f, 0.0f}, // a_KHF a_KMM a_KAO a_KCPU a_DnSpDi
   {1.0f, 1.0f, 1.0f}, // b_GammaSpa b_GammaCLA b_GammaAtt
   {1, 1, 3}, // c_RadBas c_RadBig c_RadMM
   {0.0f, 0.0f, 1.0f}, // c_RefBig c_DelBig c_KMM
@@ -499,92 +499,53 @@ static const tUnSharp cUS71 = { true, // PCB x2892x1920ndt/b03.raw 71 0888
   {0, 0.5f, 0.1f}, // n_Z
   {0.0f, 0.6f, 12.0f, 0.0f}, // s_Za
   {0.1f, 0.5f, 8.0f}, // s_Zb
-  {0.2f,3E-3f,1E-5f}, // u_BlOuDG u_Air0Mn u_Air1Mn
+  {0.2f, 3E-3f, 1E-5f}, // u_BlOuDG u_Air0Mn u_Air1Mn
 };
 
-#if 0
 static const tUnSharp cUS90 = { true, // MRI x0256/5o.raw ~#90 home adj
   {-333}, // des_Thr
-  {0, 0.2f, 0.2f, 0.15f}, // des_Gamma des_Kgr des_KnP des_KSnP
-  {3}, // des_RadR
-  {0.7f, 3.0f, 0.25f}, // des_KR des_KU des_Kmf
-  {-0.5f, 0.0f, 2.0f, -0.8f}, // A+a* A+l* L+a* L+l*
-  {5, 108, 4, 0}, // des_RadN des_LgN des_RadN2 des_ZN2
-  {1.2f, 1.2f}, // des_KN des_KN2
+  {0, 0.1f, 0.15f, 0.15f}, // des_Gamma des_Kgr des_KnP des_KSnP
+  {-4, 10}, // des_RadR des_LgR
+  {0.7f, 1.5f, 0.5f}, // des_KR des_KU des_Kmf
+  {-0.5f, 0.05f, 2.0f, -0.5f}, // A+a* A+l* L+a* L+l*
+  {-3, 108, 4, 0}, // des_RadN des_LgN des_RadN2 des_ZN2
+  {1.0f, 1.0f}, // des_KN des_KN2
   {-103, -2222, 2222}, // des_RadSnP des_r0SnP des_r1SnP
   {0, 0, 0}, // mgn_Msk mgn_Bev mgn_Cor
-  {1, 3, 999, 234, 888, 345}, // a_RadHF a_RadMM a_TGMM a_ZMM a_Lim a_LimP
-  {1.0f, 10.0f, 0.0f, 1.1f, 0.0}, // a_KHF a_KMM a_KAO a_KCPU a_DnSpDi
-  {0.6f, 1.5f, 1.0f}, // b_GammaSpa b_GammaCLA b_GammaAtt
+  {1, 3, -1, 123, 555, 444}, // a_RadHF a_RadMM a_TGMM(inc) a_ZMM a_Lim a_LimP
+  {1.0f, 0.33f, 0.0f, 1.0f, 0.0}, // a_KHF a_KMM a_KAO a_KCPU a_DnSpDi
+  {0.5f, 1.0f, 1.0f}, // b_GammaSpa b_GammaCLA b_GammaAtt
   {1, 2, 3}, // c_RadBas c_RadBig c_RadMM
-  {0.0f, 0.0f, 0.5f}, // c_RefBig c_DelBig c_KMM
-  {5, 55}, // d_Blk d_Blr
+  {0.0f, 0.0f, 1.0f}, // c_RefBig c_DelBig c_KMM
+  {5, 66}, // d_Blk d_Blr
   {1.0f, 0.2f, 0.2f}, // d_BodyOne d_ExtMn d_ExtMx
-  {0, 0, 0, 0}, // e_Blk e_Blr e_Lim e_Zero 
-  {0.0f, 0.12f, -0.4f, 1.15f}, // f_Att f_EmLthn f_EmLedg f_MxLbias
-  {{ 1.0f, 1.0f,-1.0f},  // f_K#a ~Msk
-   {-1.0f,-1.0f, 2.2f},  //    #b ~GDi
+  {0, 0, 0, 0}, // e_Blk e_Blr e_Lim e_Zero
+  {0.0f, 0.17f, 0.22f, 1.15f}, // f_Att f_EmLthn f_EmLedg f_MxLbias
+  {{ 0.0f, 1.0f,-1.0f},  // f_K#a ~Msk
+   { 0.0f, 0.0f, 0.0f},  //    #b ~GDi { 1.0f, 1.0f, 1.0f}
    { 0.0f, 0.0f, 0.0f}}, //    #c ~Thn
-  {{  222, 3000,  0,  0, 0},  // f_C#a mskThn
-   {  222, 3000,  0,  0, 3},  //    #b mskThk
-   {  222, 2000,  0,  0, 2},  //    #c mskGDi
-   { -333,  999,  0,  0, 2}}, //    #d mskEdg
+  {{  222, 3000,  0,  0, 1},  // f_C#a mskThn
+   {  222, 3000, 99,  0, 3},  //    #b mskThk
+   {  345, 1456, 33,  0, 1},  //    #c mskGDi
+   { -333,  999,  0,  0, 1}}, //    #d mskEdg
   {2345, 0}, // h_Lim h_LimP
-  {3, 3, 1, 345}, // j_RadMM j_RadMMO j_RadENm j_Lim
-  {2.0f, 0.1f}, // j_KMM j_ENm
-  {1, 3, 999}, // l_RadHess l_RadMM l_Lim
-  {0.5f, 0.77f, 1.0f}, // l_KEdg l_KRdg l_KMM
-  {-0.1f, 0.95f, -0.1f}, // n_Z
-  {0.33f, 0.22f, 7.0f, 0.2f}, // s_Za
-  {0.2f, 0.2f, 7.0f}, // s_Zb
-  {0.05f,3E-4f,1E-4f}, // u_BlOuDG u_Air0Mn u_Air1Mn
+  {3, 4, 1, 345}, // j_RadMM j_RadMMO j_RadENm j_Lim
+  {1.5f, 0.05f}, // j_KMM j_ENm
+  {2, 3, 999}, // l_RadHess l_RadMM l_Lim
+  {0.6f, 0.22f, 0.55f}, // l_KEdg l_KRdg l_KMM
+  {0.0f, 0.4f, 0.2f}, // n_Z
+  {0.33f, 0.22f, 3.7f, -0.1f}, // s_Za
+  {0.1f, -0.1f, 3.5f}, // s_Zb
+  {0.05f, 3E-4f, 1E-4f}, // u_BlOuDG u_Air0Mn u_Air1Mn};
 };
-#else
-static const tUnSharp cUS90 = { true, // MRI x0256/5o.raw ~#90 home adj
-  {-333}, // des_Thr
-  {0, 0.2f, 0.2f, 0.15f}, // des_Gamma des_Kgr des_KnP des_KSnP
-  {3}, // des_RadR
-  {0.7f, 3.0f, 0.25f}, // des_KR des_KU des_Kmf
-  {-0.5f, 0.0f, 2.0f, -0.8f}, // A+a* A+l* L+a* L+l*
-  {5, 108, 4, 0}, // des_RadN des_LgN des_RadN2 des_ZN2
-  {1.2f, 1.2f}, // des_KN des_KN2
-  {-103, -2222, 2222}, // des_RadSnP des_r0SnP des_r1SnP
-  {0, 0, 0}, // mgn_Msk mgn_Bev mgn_Cor
-  {1, 3, 999, 234, 888, 345}, // a_RadHF a_RadMM a_TGMM a_ZMM a_Lim a_LimP
-  {1.0f, 10.0f, 0.0f, 1.1f, 0.0}, // a_KHF a_KMM a_KAO a_KCPU a_DnSpDi
-  {0.6f, 1.5f, 1.0f}, // b_GammaSpa b_GammaCLA b_GammaAtt
-  {1, 2, 3}, // c_RadBas c_RadBig c_RadMM
-  {0.0f, 0.0f, 0.5f}, // c_RefBig c_DelBig c_KMM
-  {5, 55}, // d_Blk d_Blr
-  {1.0f, 0.2f, 0.2f}, // d_BodyOne d_ExtMn d_ExtMx
-  {0, 0, 0, 0}, // e_Blk e_Blr e_Lim e_Zero 
-  {0.0f, 0.12f, -0.4f, 1.15f}, // f_Att f_EmLthn f_EmLedg f_MxLbias
-  {{ 1.0f, 1.0f,-1.0f},  // f_K#a ~Msk
-   {-1.0f,-1.0f, 2.2f},  //    #b ~GDi
-   { 0.0f, 0.0f, 0.0f}}, //    #c ~Thn
-  {{  222, 3000,  0,  0, 0},  // f_C#a mskThn
-   {  222, 3000,  0,  0, 3},  //    #b mskThk
-   {  222, 2000,  0,  0, 2},  //    #c mskGDi
-   { -333,  999,  0,  0, 2}}, //    #d mskEdg
-  {2345, 0}, // h_Lim h_LimP
-  {3, 3, 1, 345}, // j_RadMM j_RadMMO j_RadENm j_Lim
-  {2.0f, 0.1f}, // j_KMM j_ENm
-  {1, 3, 999}, // l_RadHess l_RadMM l_Lim
-  {0.5f, 0.77f, 1.0f}, // l_KEdg l_KRdg l_KMM
-  {-0.1f, 0.95f, -0.1f}, // n_Z
-  {0.33f, 0.22f, 7.0f, 0.2f}, // s_Za
-  {0.2f, 0.2f, 7.0f}, // s_Zb
-  {0.05f,3E-4f,1E-4f}, // u_BlOuDG u_Air0Mn u_Air1Mn
-};
-#endif
 
 static const tUnSharp cUS100 = { true, // x1024ifr/0000.raw ~#100
   {22}, // des_Thr
   {0.83f, 0, 1.4f, 0}, // des_Gamma des_Kgr des_KnP des_KSnP
-  {3}, // des_RadR
+  {3, 10}, // des_RadR des_LgR
   {1.0f, 0.05f, 1.0f}, // des_KR des_KU des_Kmf
   {0, 0, 0, 0}, // A+a* A+l* L+a* L+l*
-  {4, 9, 12, 44}, // des_RadN des_LgN des_RadN2 des_ZN2
+  {-4, 9, 12, 44}, // des_RadN des_LgN des_RadN2 des_ZN2
   {1.0f, 1.0f}, // des_KN des_KN2
   {0, 0, 0}, // des_RadSnP des_r0SnP des_r1SnP
   {0, 0, 0}, // mgn_Msk mgn_Bev mgn_Cor
@@ -612,13 +573,13 @@ static const tUnSharp cUS100 = { true, // x1024ifr/0000.raw ~#100
   {0.25f, 0.25f, 0.25f}, // n_Z
   {0.7f, 0.3f, 3.0f, 0.33f}, // s_Za
   {0.05f, 0.0f, 3.00f}, // s_Zb
-  {0.2f,3E-3f,1E-5f}, // u_BlOuDG u_Air0Mn u_Air1Mn
+  {0.2f, 3E-3f, 1E-5f}, // u_BlOuDG u_Air0Mn u_Air1Mn
 };
 
 static const tUnSharp cUS102 = { true, // x0324x256ifr/01210.raw ~#102
   {199}, // des_Thr
   {0, 0, 1.2f, 0}, // des_Gamma des_Kgr des_KnP des_KSnP
-  {2}, // des_RadR
+  {2, 10}, // des_RadR des_LgR
   {1.0f, 0.05f, 1.5f}, // des_KR des_KU des_Kmf
   {-0.5f, 0.0f, 1.0f, -1.0f}, // A+a* A+l* L+a* L+l*
   {3, 106, 0, 0}, // des_RadN des_LgN des_RadN2 des_ZN2
@@ -649,21 +610,21 @@ static const tUnSharp cUS102 = { true, // x0324x256ifr/01210.raw ~#102
   {0.25f, 0.25f, 0.25f}, // n_Z
   {0.5f, 0.5f, 3.5f, 0.1f}, // s_Za
   {0.33f, 0.1f, 2.0f}, // s_Zb
-  {0.2f,3E-3f,1E-5f}, // u_BlOuDG u_Air0Mn u_Air1Mn
+  {0.2f, 3E-3f, 1E-5f}, // u_BlOuDG u_Air0Mn u_Air1Mn
 };
 
 static const tUnSharp cUS200 = { true, // x1280x0960bar/001.raw ~#200
   {-267}, // des_Thr
   {0.0f, 3.0f, -0.75, 0.3f}, // des_Gamma des_Kgr des_KnP des_KSnP
-  {5}, // des_RadR
+  {5, 10}, // des_RadR des_LgR
   {0.6f, 1.5f, 2.0f}, // des_KR des_KU des_Kmf
-  {-1.0f, 0.0f, 3.0f, 0.0f}, // A+a* A+l* L+a* L+l*
-  {5, 105, 0, 0}, // des_RadN des_LgN des_RadN2 des_ZN2
+  {-0.5f, 0.0f, 2.0f, 0.0f}, // A+a* A+l* L+a* L+l*
+  {-5, 105, 0, 0}, // des_RadN des_LgN des_RadN2 des_ZN2
   {1.27f, 0.0f}, // des_KN des_KN2
   {103, 111, -222}, // des_RadSnP des_r0SnP des_r1SnP
   {0, 0, 0}, // mgn_Msk mgn_Bev mgn_Cor
   {1, 3, 0, 111, 300, 500}, // a_RadHF a_RadMM a_TGMM a_ZMM a_Lim a_LimP
-  {2.0f, 0.5f, 2.0f, 1.15f, 0.0f}, // a_KHF a_KMM a_KAO a_KCPU a_DnSpDi
+  {2.0f, 0.5f, 2.0f, 1.25f, 0.0f}, // a_KHF a_KMM a_KAO a_KCPU a_DnSpDi
   {2.0f, 1.0f, 1.0f}, // b_GammaSpa b_GammaCLA b_GammaAtt
   {1, 2, 3}, // c_RadBas c_RadBig c_RadMM
   {0.0f, 0.0f, 1.0f}, // c_RefBig c_DelBig c_KMM
@@ -686,5 +647,5 @@ static const tUnSharp cUS200 = { true, // x1280x0960bar/001.raw ~#200
   {0.25f, 0.25f, 0.25f}, // n_Z
   {0.5f, 0.0f, 6.6f, -0.5f}, // s_Za
   {0.15f, 0.1f, 2.2f}, // s_Zb
-  {0.2f,3E-3f,1E-5f}, // u_BlOuDG u_Air0Mn u_Air1Mn
+  {0.2f, 3E-3f, 1E-5f}, // u_BlOuDG u_Air0Mn u_Air1Mn
 };

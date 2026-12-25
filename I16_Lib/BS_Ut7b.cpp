@@ -1,6 +1,5 @@
-// I16_Ut7b.cpp : ribs-detection 
+// VPF_Ut7b.cpp : ribs-detection 
 // by S.B.
-
 #include "stdafx.h"
 #include "math.h"
 #include "BS_Cmn.h"
@@ -22,7 +21,7 @@ static struct { //
   {1.45f,0.2f,0.33f}
 };
 
-void BS7b_RibsDetectionLoad( GIniFile *AF ) { // load estimation parameters (called by I16_Init)
+void BS7b_RibsDetectionLoad( GIniFile *AF ) { // load estimation parameters (called by VPF_Init)
   ixRDEnabled = atoi( AF->SGetStr( "nEnabled", "0" ) ); if (ixRDEnabled<=0) return;
 }
 

@@ -1,14 +1,14 @@
-// I16_Ut5.h : CPU|CUDA unsharpen's core
+// VPF_Ut5.h : CPU|CUDA unsharpen's core
 // frequent change needs 'synchronization|equivalence' between CPU & CUDA
 
-#ifndef I16_UT5_H_INCLUDED
-#define I16_UT5_H_INCLUDED
+#ifndef VPF_UT5_H_INCLUDED
+#define VPF_UT5_H_INCLUDED
 // unsharp
 typedef struct {
   bool  rEnabled;
   int   rDeG[1]; // des_Thr
   float fDeG[4]; // des_Gamma des_Kgr des_KnP des_KSnP
-  int   rDeR[1]; // des_RadR
+  int   rDeR[2]; // des_RadR des_LgR
   float fDeR[3]; // des_KR des_KU des_Kmf
   float fDeD[4]; // des_KdSS "A+a* A+l* L+a* L+l*"
   int   rDeN[4]; // des_RadN des_LgN des_RadN2 des_ZN2
@@ -41,12 +41,16 @@ typedef struct {
   // des_KG   ~1.0; Org += _KG*SrapeGrid(Org)
   // des_KnP  ~0.6; Org += _KnP*ScrapenP(Org) <apply at ~denoise_begin>
   // des_KSnP ~0.2; <apply at ~denoise_end> 
-  // des_RadR  ~0; rad of Radon_Radial_Despeckle 
+  // des_RadR ~3; rad of Radon_Radial_Despeckle; "BS2A_Shear(RadR<0?HerLikFo:0)"
+  //           Lapacians' shear easily zeroes the periphery. Images' shear needs
+  //           (at least) the flag "FillByOrigin" to reduce periperal aliases.
+  // des_LgR  ~11; log2 of shannon_noise's threshold
   // des_KR  ~1.2; "RadonDespeckle(...,KR)"
   // des_KU  ~3.0; _MxLapXLimbo(-KU,...)
   // des_Kmf ~1.0; Denoise_Res:=Ave+Kmf*Mid_Freq
   // des_KdSS ~0.5 0.0 3.0 -1.0; scrap_std dispatch "A+a* A+l* L+a* L+l*"
-  // des_RadN  ~4; rad of Radon_Shannon_denoise
+  // des_RadN  ~4; subtract Radon_Shannon_noise(Radius=_RadN); '<0':restricts noise
+  //               by 'NoiseNaive' (then result image will be more sharp)
   // des_RadN2 ~9; rad2 of morpho_residuals
   // des_RadSnP ~203; large blur mask to determine Scrape_NonProcessed
   // des_r0SnP,r1SnP ~111,-3456; frame+=KSnP*SnP*maskSnP(frame)
@@ -72,7 +76,9 @@ typedef struct {
   // b_GammaCLA ~3.0; Gamma for CLAHE
   // b_GammaAtt ~1.0; Gamma for Attenutaion mask
   // c_RadBas,c_RadBig - radiuses of LapBase,LapBig
-  // c_RadMM ~3; MaxMag(LapBas,RadMM); 0:do nothing
+  // c_RadMM =0: use |LapBig| as is (~do nothing)
+  //         >0: invoke MaxMag(LapBas,RadMM; modify LapBig
+  //         <0: invoke RadonLap_chain(LapBas,RadMM); modify LapBig
   // c_RefBig - reference average of |LapBig|; 0-don't use
   //   it might change <by fixed formulas> ~e_Blr, etc
   // c_DelBig ~0.3; 'delta=1' for c_RefBig
@@ -173,4 +179,4 @@ void BS5_UnSharp_CPU( tUnSharp *AUS, tUnSharpExts *AUSExts, int AW, int AH, tBS_
 
 void BS5_UnSharp_CUDA( tUnSharp *AUS, tUnSharpExts *AUSExts, int AW, int AH, tBS_Val *AFrm, tBS_Val **ATsH, tBS_Val **ATsD,
   const char *ADbgPfx, char *lDbgSfx ); // UnSharp CUDA
-#endif // I16_UT5_H_INCLUDED
+#endif // VPF_UT5_H_INCLUDED

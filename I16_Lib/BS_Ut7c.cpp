@@ -1,6 +1,5 @@
-// I16_Ut7c.cpp : ribs-detection's services
+// VPF_Ut7c.cpp : ribs-detection's services
 // by S.B.
-
 #include "stdafx.h"
 #include "math.h"
 #include "BS_Cmn.h"
@@ -650,6 +649,17 @@ static void iApproach( int AIC, const tBS_Val *ALap, const tBS_Val *ASplit,
   if (1 && ADbgPfx) { // BS_Cpy( cN, ALap, ARes[1] ); BS_SubA( cN, ARes[0], ARes[1] );
     strcpy( lDbgSfx, "C" ); BS_DatasWrt( ADbgPfx, cN, ARes, 0, 1 ); }; }
 
+static void iBS_Noise( int AR, int AW, int AH, // basic RadonShannon_noise
+  const tBS_Val *AOrg, tBS_Val *ANoise, tBS_Val **ATs8, int AThrLg ) {
+  // inp    Org: ~laplacian (around zero)
+  //      ThrLg: regul_add*100 or threshold_log2
+  // out  Noise: estimated noise 
+  //        Ts8: directional averages (for adhoc usage)
+  BS2_Dim( AW, AH );
+  BS2_RDAves8( AOrg, ATs8, AR );
+  BS2_RDNLaps8( AOrg, ATs8 ); //BS2_RDNLaps8( AOrg, ATs8, AR, ATs8+8 );
+  BS2_RDNoise( ATs8, AThrLg, ANoise ); }
+
 // approach ambient shape to exact sharp one
 void BS7c_MMAmbiToShrp( const tBS_Val *AShrp, const tBS_Val *AAmbi, const tBS_Val *ASMSdet,
   tBS_Val **ARes, tBS_Val **ATs, const char *ADbgPfx, int AW, int AH ) { mcExportProcEntry; // -- approach ambient shape to exact sharp one; "I.raw"
@@ -672,7 +682,7 @@ void BS7c_MMAmbiToShrp( const tBS_Val *AShrp, const tBS_Val *AAmbi, const tBS_Va
     if (1 && ADbgPfx) { sprintf( lDbgSfx, "C%dV", qStep ); BS_DatasWrt( ADbgPfx, cN, ATs, 1, 2 ); };
   }; // for step
   tBS_Val **pNoi = ATs+2; // -- denoise
-  BS_Noise( 6, AW, AH, ATs[0], pNoi[0], pNoi+1, 6 ); // #0:noise
+  iBS_Noise( 6, AW, AH, ATs[0], pNoi[0], pNoi+1, 6 ); // #0:noise
   BS_Cpy( cN, ATs[0], pNoi[1] ); BS_Add( cN, pNoi[0], pNoi[1] ); // #0:MaxMag's approach
   if (0 && ADbgPfx) { strcpy( lDbgSfx, "Gden" ); BS_DatasWrt( ADbgPfx, cN, pNoi, 0, 2 ); };
   BS_Cpy( cN, pNoi[1], ARes[0] ); // Res#0:MaxMag's approach
@@ -691,7 +701,7 @@ void BS7c_RRAmbiToShrp( int AIC, const tBS_Val *AOrg, const tBS_Val *ARRib, cons
   BS_Cpy( cN, AOrg, pRib[0] ); BS_SubA( cN, ARRib, pRib[0] ); // #0:ribs_org
   if (1 && ADbgPfx) { tBS_Val *qDs[] = {(tBS_Val*)AOrg,(tBS_Val*)ARRib,(tBS_Val*)ASplitAux,pRib[0]};
     strcpy( lDbgSfx, "Ainp" ); BS_DatasWrt( ADbgPfx, cN, qDs, 0, mcASz(qDs) ); };
-  BS_Noise( cIP[AIC].rRadN, AW, AH, pRib[0], pRib[1], pRib+2, cIP[AIC].rTLgN ); BS_Add( cN, pRib[1], pRib[0] ); // #0:ribs_denoise
+  iBS_Noise( cIP[AIC].rRadN, AW, AH, pRib[0], pRib[1], pRib+2, cIP[AIC].rTLgN ); BS_Add( cN, pRib[1], pRib[0] ); // #0:ribs_denoise
   BS_Cpy( cN, AOrg, pRib[1] ); BS_SubA( cN, pRib[0], pRib[1] ); // #1:rribs_denoise:=Org-ribs_deniose
   if (1 && ADbgPfx) { strcpy( lDbgSfx, "Bden" ); BS_DatasWrt( ADbgPfx, cN, pRib, 0, 2 ); };
   // calc splitter mask from ribs_denoise (unless one is nt supplied in

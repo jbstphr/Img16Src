@@ -1,9 +1,8 @@
-// I16_Ut1.h : CUDA interconnect utilities
-// I16_Ut1.h : CUDA interconnect utilities
+// VPF_Ut1.h : CUDA interconnect utilities
 // the routines here mostly operate with fixed frames BC_Dim()
 
-#ifndef I16_UT1_H_INCLUDED
-#define I16_UT1_H_INCLUDED
+#ifndef VPF_UT1_H_INCLUDED
+#define VPF_UT1_H_INCLUDED
 
 //================= commons ==================
 //============================================
@@ -99,23 +98,22 @@ void BC_DrA3x3( tBS_Val *ADat, tBS_Val **ATs ); // absolute derivation (Rad=1)
 void BC_Ave3x3( const tBS_Val *AInp, tBS_Val *AOut ); void BC_Ave5x5( const tBS_Val*, tBS_Val* ); 
 void BC_Med( const tBS_Val *AInp, tBS_Val *AOut, int AR ); // the medians might be not exact ones for large radiuses
 
-//======= Radon-Shannon-denoise =======
-//=====================================
-void BC_Noise( // basic RadonShannon_noise
-  const tBS_Val *AOrg, tBS_Val *ANoise, tBS_Val **ATs8, int AR, int AThrLg ); 
-  // inp    Org: ~laplacian (around zero)
-  //      ThrLg: regul_add*100 or threshold_log2
-  // out  Noise: estimated noise 
-  //        Ts8: directional averages (for adhoc usage)
+//=============== Reductions ================
+//===========================================
+double BC_Mean( const tBS_Val *AInp, tBS_Val *ATmp, tBS_Val *ATmpH );
 
-int BC_MxLapStd( // reduce shot_noise after RadonShannon_noise; returns #NDD of dir averages in TS^
+//======= DirLaps Commons =======
+//===============================
+int BC_MxLapStd( // most standard MaxLap; returns #NDD of dir averages in TS^
   int AR, tBS_Val *ALap, tBS_Val **ATs, float AK, int AZ0=0, int AZ1=-1, float AShear=-0.033f ); 
   // call-sequence: "_MxLapRngZ(Z0); MaxLap; _MxLapRngZ(Z1)";
   // always: "Ave<MxLapStd<MxLapExact" or "MxLapExact<MxLapStd<Ave";
   // default Shear<>0 <might> slightly reduces aliases (it should be Ok for the "laplacians").
 
-//=============== Reductions ================
-//===========================================
-double BC_Mean( const tBS_Val *AInp, tBS_Val *ATmp, tBS_Val *ATmpH );
+void BC_RadonStt8( tBS_Val **A, tBS_Val *ALap, int ATag=0 ); // Radon_statistics
+  // 0: RadonLaplacian (~Laplacian with spatially-robust (against ~blur) zero-isoline)
+  // 1: signs' count
+  // 2: RadonDeviation
+  // 3: the sum (~standard 2D Laplacian)
 
-#endif // I16_UT1_H_INCLUDED
+#endif // VPF_UT1_H_INCLUDED

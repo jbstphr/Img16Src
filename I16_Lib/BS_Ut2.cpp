@@ -1,4 +1,4 @@
-// I16_Ut2.cpp : CPU mid-level routines for certain dimension
+// VPF_Ut2.cpp : CPU mid-level routines for certain dimension
 // the routines here use fixed frames BS2_Dim=>BS2_W,BS2_H
 // by S.B.
 #include "stdafx.h"
@@ -8,8 +8,8 @@
 #include "BS_Ut4.h"
 #include "BS_Ut7.h"
 
-//================= commons ==================
-//============================================
+//========== CPU mid-level commons ==========
+//===========================================
 static int xW, xH; // standard frame-size for local operations
 void BS2_Dim( int AW, int AH ) { xW = AW; xH = AH; } // -- assigns standard frame's dimension
 int BS2_W() { return xW; } int BS2_H() { return xH; }
@@ -78,58 +78,6 @@ void BS2_RidgeByConductors( tBS_Val *ARdg, const tBS_Val *ACDev, // -- mimic a r
   const tBS_Val *ACDer0, const tBS_Val *ACDer1 ) { // (the conductors shall be normalized)
   BS_SpawnThreads( 0, 0, xW*xH, ippr_RidgeByConductors, ARdg, ACDev, ACDer0, ACDer1 ); }
 
-// MxLap with extended <somehow> Limbo
-static int ixMxLapXLimboK, ixMxLapXLimboTolGap;
-template<int cNDDLg> static int __fastcall mccpb_MxLapXLimbo( tBS_Val *ADat ) { const int cNDD = 1<<cNDDLg;
-  int qM = ADat[2], qA = qM; for (int qi=1;qi<cNDD;qi++) { int v = ADat[2+qi]; if (abs(qM)<abs(v)) qM = v; qA += v; };
-  qA >>= cNDDLg; const int cK = ixMxLapXLimboK, cGap = ixMxLapXLimboTolGap;
-  // calc virtual low_est, high_est relative to the basis (which is MxLapStd)
-  // always "Ave<MxLapStd<MxLapExact" or "MxLapExact<MxLapStd<Ave"
-  int qMstd = ADat[1]; qM = qMstd+((qM-qMstd)*cK>>10); qA = qMstd+((qA-qMstd)*cK>>10); int qLap = ADat[0];
-  // low_est:=min(MxLapStd,Ave), high_est:=max(MxLapStd,Ave)
-  return qM<qA ? mcRng(qLap,qM-cGap,qA+cGap) : mcRng(qLap,qA-cGap,qM+cGap); }
-template<int cNDDLg> static int __fastcall mccpb_AutOscMsk( tBS_Val *ADat ) {
-  const int cNDD2 = 1<<(cNDDLg-1); int qZ = 0; for (int qi=0;qi<cNDD2;qi++) {
-    int q0 = ADat[qi], q1 = ADat[qi+cNDD2]; qZ += abs(q0)+abs(q1)+abs(q0-q1); }; return qZ>>(cNDDLg-1); }
-void BS2_MxLapXLimbo( int ARad, float AK, int ATolGap, int AZ0, float AKAO,
-  tBS_Val *ALap, tBS_Val **ATs, int AW, int AH ) { // -- MxLapStd with ~extended_limbo
-  // called in BS_Ut5.cpp,_UnSharpCPU{"RadMM,KMM,TGMM,ZMM,KAO"}; BS_Ut6.cpp,_DePoisson{"1,KU,0,0,0.0f"}
-  if (ARad<=0) return; if (!AW) { AW = xW; AH = xH; }; const int cN = AW*AH;
-  BS_Cpy( cN, ALap, ATs[0] ); int cNDD;
-  // disable BS2A_Shear here (as use byproduct directional averages in Ts[])
-  if (ATolGap<0) { // Lap+=K*MxLapStd
-    cNDD = BS_MxLapStd( ARad, AW, AH, ATs[0], ATs+1, 1.0f, AZ0, 0, 0.0f );
-    if (AK>1e-3f){ BS_VMul( cN, ATs[0], AK ); BS_Add( cN, ATs[0], ALap ); };
-  } else { // Lap:=Rng(Lap,low_est-TolGap,high_est+TolGap), _est:=K*func(MxLapStd,MxLapExact,Ave)
-    cNDD = BS_MxLapStd( ARad, AW, AH, ATs[0], ATs+1, 1.0f, AZ0, 0, 0.0f );
-    tBS_Val *qDs[10] = {ALap}; memcpy( qDs+1, ATs, (cNDD+1)*sizeof(void*) );
-    ixMxLapXLimboK = (int)(AK*1024); ixMxLapXLimboTolGap = ATolGap;
-    BS_CPB( cNDD==4?mccpb_MxLapXLimbo<2>:mccpb_MxLapXLimbo<3>, (cNDD+2)|cCPBNDD, cN, qDs );
-  };
-  // KA0<>0:AutoOscillator (<0:copies dbgtrc's frames to Ts^)
-  bool qAODbgInf = false; if (AKAO<-1e-3f) { AKAO = -AKAO; qAODbgInf = true; };
-  if (AKAO>1e-3f) { BS_CPB( cNDD==4?mccpb_AutOscMsk<2>:mccpb_AutOscMsk<3>, cNDD|cCPBNDD, cN, ATs ); BS_VMul( cN, ATs[0], AKAO );
-    if (qAODbgInf) { BS_Cpy( cN, ATs[0], ATs[1] ); BS_Cpy( cN, ALap, ATs[2] ); };
-    const int cTg0 = 128; const tBS2_Cut cCut = {{0,512,512-cTg0},{0,0}};
-    BS2_Cut( &cCut, ATs[0] ); BS_VAdd( cN, ATs[0], cTg0 ); BS_Mul( cN, ATs[0], ALap, -9 );
-  }; } // of AutoOscillator
-
-/*
-// -- |Counts| within continuous pos|neg intervals
-static int icpl_CntsMx( int AL, tBS_Val *ADat ) { mcIvlC( AL, ADat ); return AL; }
-static int __fastcall icpb_CntsMx( tBS_Val *ADat ) { if (!ADat[0]) return 0; // Sum of <2> max Counts
-  BS_Abs( 8, ADat ); mcSortBDe<tBS_Val,8,2>( ADat ); return ADat[0]+ADat[1]; }
-void BS2_CntsMxInternal( int AW, int AH, tBS_Val **ADat8 ) { const int cN = AW*AH; // -- inp|out in Dat#0
-  mcShiftRgt( cN, ADat8[0], 2 ); BS_DataDup( 7, cN, ADat8[0], ADat8+1 ); 
-  BS_CPLA( icpl_CntsMx, 8, cBS_AllDirsT, AW, AH, ADat8 ); BS_CPB( icpb_CntsMx, 8|cCPBNDD, cN, ADat8 ); }
-static void iCntsMxInterim( int AW, int AH, tBS_Val **ADat8 ) { BS2_CntsMxInternal( AW, AH, ADat8 ); }
-  //BS_Ave5x5( AW, AH, ADat8[0], ADat8[1] ); BS_Cpy( AW*AH, ADat8[1], ADat8[0] ); }
-void BS2_CntsMx( const tBS_Val *ALap, tBS_Val **ATs, int Apyr, int AW, int AH ) { // -- inp:Lap, out:Sum of<~2 mx |counts|
-  if (!AW) { AW = xW; AH = xH; }; BS_Cpy( AW*AH, ALap, ATs[0] ); if (Apyr<1) { iCntsMxInterim( AW, AH, ATs ); return; };
-  BS_ScaleDn( Apyr, AW, AH, ATs[0], ATs[1], true ); const int cW2 = AW>>Apyr, cH2 = AH>>Apyr; iCntsMxInterim( cW2, cH2, ATs );
-  mcShiftLft( cW2*cH2, ATs[0], Apyr ); BS_ScaleUp( Apyr, cW2, cH2, ATs[0], ATs[1], false ); }
-*/
-
 //========= Gamut's transformations ==========
 //============================================
 // cut & rescale
@@ -179,8 +127,136 @@ void BS2_Gamma( float AGamma, int AGam, tBS_Val *ADat, int AGamStep, int AN ) { 
   CBS_XLat qXLat; qXLat.Init( qCrv, 0, AGam, -2, -2 );
   qXLat.Apply( AN?AN:xW*xH, ADat ); delete qCrv; }
 
-//=========== Filters (conscious) ============
-//============================================
+//=========== Radon Split ============
+//====================================
+// MxLap with extended <somehow> Limbo
+static int ixMxLapXLimboK, ixMxLapXLimboTolGap;
+template<int cNDDLg> static int __fastcall mccpb_MxLapXLimbo( tBS_Val *ADat ) { const int cNDD = 1<<cNDDLg;
+  int qM = ADat[2], qA = qM; for (int qi=1;qi<cNDD;qi++) { int v = ADat[2+qi]; if (abs(qM)<abs(v)) qM = v; qA += v; };
+  qA >>= cNDDLg; const int cK = ixMxLapXLimboK, cGap = ixMxLapXLimboTolGap;
+  // calc virtual low_est, high_est relative to the basis (which is MxLapStd)
+  // always "Ave<MxLapStd<MxLapExact" or "MxLapExact<MxLapStd<Ave"
+  int qMstd = ADat[1]; qM = qMstd+((qM-qMstd)*cK>>10); qA = qMstd+((qA-qMstd)*cK>>10); int qLap = ADat[0];
+  // low_est:=min(MxLapStd,Ave), high_est:=max(MxLapStd,Ave)
+  return qM<qA ? mcRng(qLap,qM-cGap,qA+cGap) : mcRng(qLap,qA-cGap,qM+cGap); }
+template<int cNDDLg> static int __fastcall mccpb_AutOscMsk( tBS_Val *ADat ) {
+  const int cNDD2 = 1<<(cNDDLg-1); int qZ = 0; for (int qi=0;qi<cNDD2;qi++) {
+    int q0 = ADat[qi], q1 = ADat[qi+cNDD2]; qZ += abs(q0)+abs(q1)+abs(q0-q1); }; return qZ>>(cNDDLg-1); }
+void BS2_MxLapXLimbo( int ARad, float AK, int ATolGap, int AZ0, float AKAO,
+  tBS_Val *ALap, tBS_Val **ATs, int AW, int AH ) { // -- MxLapStd with ~extended_limbo
+  // called in BS_Ut5.cpp,_UnSharpCPU{"RadMM,KMM,TGMM,ZMM,KAO"}; BS_Ut6.cpp,_DePoisson{"1,KU,0,0,0.0f"}
+  if (ARad<=0) return; if (!AW) { AW = xW; AH = xH; }; const int cN = AW*AH;
+  BS_Cpy( cN, ALap, ATs[0] ); int cNDD;
+  // disable BS2A_Shear here (as use byproduct directional averages in Ts[])
+  if (ATolGap<0) { // Lap+=K*MxLapStd (increment mode)
+    cNDD = BS_MxLapStd( ARad, AW, AH, ATs[0], ATs+1, 1.0f, AZ0, 0, 0.0f );
+    if (AK>1e-3f){ BS_VMul( cN, ATs[0], AK ); BS_Add( cN, ATs[0], ALap ); };
+  } else { // Lap:=Rng(Lap,low_est-TolGap,high_est+TolGap), _est:=K*func(MxLapStd,MxLapExact,Ave)
+    cNDD = BS_MxLapStd( ARad, AW, AH, ATs[0], ATs+1, 1.0f, AZ0, 0, 0.0f );
+    tBS_Val *qDs[10] = {ALap}; memcpy( qDs+1, ATs, (cNDD+1)*sizeof(void*) );
+    ixMxLapXLimboK = (int)(AK*1024); ixMxLapXLimboTolGap = ATolGap;
+    BS_CPB( cNDD==4?mccpb_MxLapXLimbo<2>:mccpb_MxLapXLimbo<3>, (cNDD+2)|cCPBNDD, cN, qDs );
+  };
+  // KA0<>0:AutoOscillator (<0:copies dbgtrc's frames to Ts^)
+  bool qAODbgInf = false; if (AKAO<-1e-3f) { AKAO = -AKAO; qAODbgInf = true; };
+  if (AKAO>1e-3f) { BS_CPB( cNDD==4?mccpb_AutOscMsk<2>:mccpb_AutOscMsk<3>, cNDD|cCPBNDD, cN, ATs ); BS_VMul( cN, ATs[0], AKAO );
+    if (qAODbgInf) { BS_Cpy( cN, ATs[0], ATs[1] ); BS_Cpy( cN, ALap, ATs[2] ); };
+    const int cTg0 = 128; const tBS2_Cut cCut = {{0,512,512-cTg0},{0,0}};
+    BS2_Cut( &cCut, ATs[0] ); BS_VAdd( cN, ATs[0], cTg0 ); BS_Mul( cN, ATs[0], ALap, -9 );
+  }; } // of AutoOscillator
+
+void BS2_RDAves8( const tBS_Val *AOrg, tBS_Val **AA8, int AR ) { // -- directional averages
+  const int cW = xW, cH = xH, cN = cW*cH; BS_DataDup( 8, cN, AOrg, AA8 ); BS_MovAve( AR, cW, cH, AA8 ); }
+void BS2_RDNLaps8( const tBS_Val *AOrg, tBS_Val **ADat8 ) { // -- NoiseLap basic
+  const int cW = xW, cH = xH, cN = cW*cH; for (int qi=0;qi<8;qi++) BS_SubA( cN, AOrg, ADat8[qi] ); }
+static void jLap1( int AN, const tBS_Val *AOrg, tBS_Val *ADat, tBS_Val **ATs2, int ASh ) { // Dat_inp:Ave; Dat_out:Ave-Org 
+  BS_Cpy( AN-ASh, ADat+ASh, ATs2[0] ); BS_Cpy( ASh, ADat+AN-ASh, ATs2[0]+AN-ASh );
+  BS_Cpy( AN-ASh, ADat, ATs2[1]+ASh ); BS_Cpy( ASh, ADat, ATs2[1] );
+  BS_SubA( AN, AOrg, ADat ); BS_SubA( AN, AOrg, ATs2[0] ); BS_SubA( AN, AOrg, ATs2[1] ); 
+  tBS_Val *qTs3[3] = {ADat,ATs2[0],ATs2[1]}; BS_CPB( mccpb_MnA<3>, 3|cCPBNDD, AN, qTs3 ); } 
+void BS2_RDNLaps8( const tBS_Val *AOrg, tBS_Val **ADat8, int AR, tBS_Val **ATs2 ) { // -- NoiseLap reshuffled
+  const int cW = xW, cH = xH, cN = cW*cH, cShM = AR, cShW = cW*cShM;
+  jLap1( cN, AOrg, ADat8[7], ATs2, cShM ); jLap1( cN, AOrg, ADat8[0], ATs2, cShM ); jLap1( cN, AOrg, ADat8[1], ATs2, cShM ); 
+  jLap1( cN, AOrg, ADat8[3], ATs2, cShW ); jLap1( cN, AOrg, ADat8[4], ATs2, cShW ); jLap1( cN, AOrg, ADat8[5], ATs2, cShW );
+  jLap1( cN, AOrg, ADat8[2], ATs2, cShW+cShM ); jLap1( cN, AOrg, ADat8[6], ATs2, cShW-cShM ); };
+
+// old code used ~"LimK*(Mx-Mn)/2"; this code uses "LimK*0.6"
+static int ix_RDLimK; template <int cThrLg> static int __fastcall imccpb_RDLimK( tBS_Val *ADat8 ) { 
+  // inp:8 vals "Blr(Org,rad,dir]-Org"; out#0:Ave-Org, #1:Img-Org
+  // "De=0,CS=0": Ave=sum(Blr)/8 (most blur)
+  // "De=Thr,CS=8": Ave=(Blr_min+Blr_max)/2 (ridges)
+  int qDe = 0; for (int qi2=0;qi2<4;qi2++) qDe += abs(ADat8[qi2]-ADat8[qi2+4]);
+  int qMn = ADat8[0], qMx = qMn, qAv = qMn, qCS = mcsign<1>(qMn); // "CS" is count of signs
+  for (int qi3=1;qi3<8;qi3++) { int qv = ADat8[qi3];
+    if (qMn>qv) qMn = qv; else if (qMx<qv) qMx = qv; qAv += qv; qCS += mcsign<1>(qv); };
+  qCS = abs(qCS); qDe = qDe*(qCS+1)>>5; const int cDeMx = 1<<cThrLg; if (qDe>cDeMx) qDe = cDeMx;
+  qAv >>= 3; qAv += (((qMn+qMx)>>1)-qAv)*qDe>>cThrLg;
+  int qAa = abs(qAv)-((qMx-qMn)*ix_RDLimK*(qCS+4)>>12); // bigger lap_limit at CS=8
+  if (qAa<0) qAa = 0; else if (qAv<0) qAa = -qAa; ADat8[0] = qAv; ADat8[1] = qAa; return 2; }
+
+void BS2_RDLimK( tBS_Val **ANL8, int AThrLg, float ALimK, tBS_Val *ANLA, tBS_Val *ANLC ) { // -- Radon Split basic core
+  static const tBS_CPBProc cProcs[] = { // inp:Dir_i-Org, out Ave-Org, Img-Org
+    imccpb_RDLimK<5>, imccpb_RDLimK<6>, imccpb_RDLimK<7>, imccpb_RDLimK<8>, imccpb_RDLimK<9>, imccpb_RDLimK<10>,
+    imccpb_RDLimK<11>,imccpb_RDLimK<12>,imccpb_RDLimK<13>,imccpb_RDLimK<14>,imccpb_RDLimK<15>,imccpb_RDLimK<16> };
+  AThrLg -= 5; if (AThrLg<0 || AThrLg>=mcASz(cProcs)) { ErrMsg( "BS2_RDLimK (threshold's log2)" ); return; }; 
+  const int cW = xW, cH = xH, cN = cW*cH; tBS_Val *qTs2[2] = {ANLA,ANLC}; 
+  ix_RDLimK = (int)(ALimK*256*0.6f); BS_CPB( cProcs[AThrLg], (2<<8)|8, cN, ANL8, qTs2 ); } 
+
+template <int cThrLg, int cReg> static int __fastcall imccpb_RDNoise( tBS_Val *ADat8 ) { 
+  // inp:eight values "Blr(Org,rad,dir]-Org"; out:"basic RadonShannon_noise".
+  // "RadonDeviation~=0":max_noise (i.e subtract thick lap), ">=1 shl ThrLg":min_noise (i.e. subtract thin lap)
+  int qD = 0; for (int qi2=0;qi2<4;qi2++) qD += abs(ADat8[qi2]-ADat8[qi2+4]);
+  if (!qD) return ADat8[0]; int qN = 8-(qD>>cThrLg); if (qN==8) return mcSum<tBS_Val,8>( ADat8 )/(8+cReg);
+  if (qN<1) qN = 1; int qZ = 0; for (int qi4=0;qi4<qN;qi4++) { int qMnJ = 0, qMn = ADat8[qi4];
+    for (int qj=qi4+1;qj<8;qj++) { int qV = ADat8[qj]; if (abs(qMn)>abs(qV)) { qMn = qV; qMnJ = qj; }; }; // for j
+    if (qMnJ) ADat8[qMnJ] = ADat8[qi4]; qZ += qMn; }; return qZ/(qN+cReg); } // for i4
+void BS2_RDNoise( tBS_Val **ANL8, int AThrLg, tBS_Val *ANoise ) { // -- RadonShannon_noise
+  static const tBS_CPBProc cProcs[4][12] = {
+    {imccpb_RDNoise< 5,0>,imccpb_RDNoise< 6,0>,imccpb_RDNoise< 7,0>,imccpb_RDNoise< 8,0>,imccpb_RDNoise< 9,0>,imccpb_RDNoise<10,0>,
+     imccpb_RDNoise<11,0>,imccpb_RDNoise<12,0>,imccpb_RDNoise<13,0>,imccpb_RDNoise<14,0>,imccpb_RDNoise<15,0>,imccpb_RDNoise<16,0>},
+    {imccpb_RDNoise< 5,1>,imccpb_RDNoise< 6,1>,imccpb_RDNoise< 7,1>,imccpb_RDNoise< 8,1>,imccpb_RDNoise< 9,1>,imccpb_RDNoise<10,1>,
+     imccpb_RDNoise<11,1>,imccpb_RDNoise<12,1>,imccpb_RDNoise<13,1>,imccpb_RDNoise<14,1>,imccpb_RDNoise<15,1>,imccpb_RDNoise<16,1>},
+    {imccpb_RDNoise< 5,2>,imccpb_RDNoise< 6,2>,imccpb_RDNoise< 7,2>,imccpb_RDNoise< 8,2>,imccpb_RDNoise< 9,2>,imccpb_RDNoise<10,2>,
+     imccpb_RDNoise<11,2>,imccpb_RDNoise<12,2>,imccpb_RDNoise<13,2>,imccpb_RDNoise<14,2>,imccpb_RDNoise<15,2>,imccpb_RDNoise<16,2>},
+    {imccpb_RDNoise< 5,3>,imccpb_RDNoise< 6,3>,imccpb_RDNoise< 7,3>,imccpb_RDNoise< 8,3>,imccpb_RDNoise< 9,3>,imccpb_RDNoise<10,3>,
+     imccpb_RDNoise<11,3>,imccpb_RDNoise<12,3>,imccpb_RDNoise<13,3>,imccpb_RDNoise<14,3>,imccpb_RDNoise<15,3>,imccpb_RDNoise<16,3>} };
+  int cReg = AThrLg/100; AThrLg -= cReg*100; AThrLg -= 5; if (cReg>=mcASz(cProcs) || AThrLg<0 || AThrLg>11) {
+    ErrMsg( "BS2_RDNoise (threshold's log2)" ); return; }; 
+  BS_CPB( cProcs[cReg][AThrLg], 8|cCPBNDD, BS2_W()*BS2_H(), ANL8, ANoise ); }
+
+void BS2_RDNoiseNaive( tBS_Val **ANL8, tBS_Val *ANoise ) { // -- RadonShannon_noise_nave
+  BS_CPB( mccpb_MnA<8>, 8|cCPBNDD, BS2_W()*BS2_H(), ANL8, ANoise ); }
+
+static int __fastcall icpb_RDNoiseFltr2( tBS_Val *ADat ) { int qV0 = ADat[0], qV1 = ADat[1];
+  if (qV0*qV1<=0) return 0; qV1 <<= 1; if (abs(qV0)>abs(qV1)) qV0 = qV1; return qV0; };
+void BS2_RDNoiseFltr2( const tBS_Val *ANaive, tBS_Val *ABasic ) { // -- filter RadonShannon_noise
+  tBS_Val *qTs[2] = {ABasic,(tBS_Val*)ANaive}; BS_CPB( icpb_RDNoiseFltr2, 2|cCPBNDD, BS2_W()*BS2_H(), qTs ); }
+
+// quadrature signed RadonDeviation
+static int __fastcall icpb_RDQuadLap( tBS_Val *ADat ) {
+  // inp:8 directional lapacians; out:4 signed directional RadonDeviations
+  int qZ = 0, qDe[4]; for (int qi=0;qi<4;qi++) {
+    int v0 = ADat[qi]; qZ += v0; int v4 = ADat[qi+4]; qZ += v4; qDe[qi] = (abs(v0-v4)<<8)|qi; };
+  mcSortBDe<int,4,2>( qDe ); BS_ZFil( 4, ADat ); qZ = mcsign<1>(-qZ); // minus for inverted input
+  for (int qi=0;qi<2;qi++) { int u = qDe[qi]; ADat[u&7] = qZ*(u>>8); }; return 4; } 
+static void iRDQuadLapChoice( int AN, tBS_Val *AQL, const tBS_Val *ABlr0, const tBS_Val *ABlr1 ) {
+  // inp:QuadLap and it's two blurs; out:the index of chosen blur ("-1=Blr0", "1=Blr1")
+  for (int qi=0;qi<AN;qi++) { int qV = AQL[qi]; AQL[qi] = mcsign<511>(abs(ABlr0[qi]-qV)-abs(ABlr1[qi]-qV)); }; }
+static void iRDQuadLapChoose( int AN, tBS_Val *AChoice, const tBS_Val *ABlr0, const tBS_Val *ABlr1, int AT ) {
+  // inp:the choice and two respective blurs; out:chosen blur
+  for (int qi=0;qi<AN;qi++) { int qV = AChoice[qi]; if (abs(qV)<99) { AChoice[qi] = 0; continue; };
+    qV = qV<0?ABlr0[qi]:ABlr1[qi]; if (qV>-AT && qV<AT) qV = 0; AChoice[qi] = qV; }; }
+void BS2_RDQsMorph( tBS_Val **ANL8, int ARad, int ALim ) { // -- the morphology of quadrature signed RadonDeviation
+  const int cW = BS2_W(), cH = BS2_H(), cN = cW*cH;  BS_CPB( icpb_RDQuadLap, 8, cN, ANL8 );
+  for (int qi=0;qi<4;qi++) { BS_DataDup( 2, cN, ANL8[qi], ANL8+4 );
+    const int cDirs2[2] = {qi+1,qi+5}; BS_MovAve( ARad, cW, cH, ANL8+4, cDirs2, 2 );
+    iRDQuadLapChoice( cN, ANL8[qi], ANL8[4], ANL8[5] ); // ?+ optional BS_Med( 1, cW, cH, ANL8[qi], ANL8[6] );
+    BS_Ave3x3( cW, cH, ANL8[qi], ANL8[6] ); BS_Ave3x3( cW, cH, ANL8[6], ANL8[qi] );
+    iRDQuadLapChoose( cN, ANL8[qi], ANL8[4], ANL8[5], qi==0?(int)(ALim*1.2f):ALim ); }; // for i
+    BS_CPB( mccpb_Sum<4>, 4|cCPBNDD, cN, ANL8 ); mcShiftRgt( cN, ANL8[0], 2 );
+  } // plain summ of non_large_laplacians
+
+// RadonMinMax_Shannon
 static void iBS2_MovAve8( const tBS_Val *ALapOrg, int ARad, int ARadO, tBS_Val **ADs ) { // moving average by 8 dirs
   const int cW = xW, cH = xH, cN = cW*cH; 
   BS_DataDup( 8, cN, ALapOrg, ADs ); BS_MovAve( ARad, cW, cH, ADs ); // standard average by 8 dirs
@@ -214,21 +290,21 @@ static void iBS2_ENmLaps( tBS_Val **ALap8, tBS_Val *AENm, int ARad ) { // edge-n
   BS_CPB( mccpb_Sum<8>, cCPBNDD|8, cN, qTs, AENm ); }
   //BS_Write( "q1.raw", cN, ALap8[0] ); BS_Write( "q2.raw", cN, qTs[0] ); BS_Write( "q3.raw", cN, AENm );
 
-#define mcRadonLd( I0, I1 ) { qV0 = ADat[I0]; qV1 = ADat[I1]; }
+#define mcRadonMMLd( I0, I1 ) { qV0 = ADat[I0]; qV1 = ADat[I1]; }
 #define mcRadonMM( V ) { if (qMn>V) qMn = V; else if (qMx<V) qMx = V; }
-#define mcRadonShann() { int d = abs(qV0-qV1); if (d>255) d = 255; qD += d; qZ += (qV0+qV1)*d; }
-static int __fastcall cpb_RadonShannon( tBS_Val *ADat ) {
+#define mcRadonMMShann() { int d = abs(qV0-qV1); if (d>255) d = 255; qD += d; qZ += (qV0+qV1)*d; }
+static int __fastcall cpb_RadonMMShannon( tBS_Val *ADat ) {
   int qV0, qV1, qMn, qMx, qD = 0, qZ = 0;
-  mcRadonLd( 0, 4 ); qMn = qMx = qV0;  mcRadonMM( qV1 ); mcRadonShann();
-  mcRadonLd( 1, 5 ); mcRadonMM( qV0 ); mcRadonMM( qV1 ); mcRadonShann();
-  mcRadonLd( 2, 6 ); mcRadonMM( qV0 ); mcRadonMM( qV1 ); mcRadonShann();
-  mcRadonLd( 3, 7 ); mcRadonMM( qV0 ); mcRadonMM( qV1 ); mcRadonShann();
+  mcRadonMMLd( 0, 4 ); qMn = qMx = qV0;  mcRadonMM( qV1 ); mcRadonMMShann();
+  mcRadonMMLd( 1, 5 ); mcRadonMM( qV0 ); mcRadonMM( qV1 ); mcRadonMMShann();
+  mcRadonMMLd( 2, 6 ); mcRadonMM( qV0 ); mcRadonMM( qV1 ); mcRadonMMShann();
+  mcRadonMMLd( 3, 7 ); mcRadonMM( qV0 ); mcRadonMM( qV1 ); mcRadonMMShann();
   ADat[0] = qD; ADat[1] = qZ/((qD<<1)+1);
   const int cO = ADat[8]; if (abs(qMx)<abs(qMn)) qMx = qMn;
   ADat[2] = abs(qMx)<abs(cO) ? (qMx*3+cO)>>2 : (qMx+cO)>>1; return 3; }
 void BS2_RadonMM( const tBS2_RadonMM *AP, const tBS_Val *ALapOrg, 
   tBS_Val *ADev, tBS_Val *ABlr, tBS_Val *ASrp, tBS_Val *AENm,
-  tBS_Val **ATs, tBS_Val **AQuadLaps ) { // -- core stats of rough Radon 
+  tBS_Val **ATs, tBS_Val **AQuadLaps ) { // -- RadonMinMax_Shannon
   const int cN = xW*xH;
   iBS2_MovAve8( ALapOrg, AP->n[cBS2_rrcRad], AP->n[cBS2_rrcRadO], ATs );
   if (AQuadLaps) // <quite optional> for consequent operations
@@ -237,10 +313,54 @@ void BS2_RadonMM( const tBS2_RadonMM *AP, const tBS_Val *ALapOrg,
     iBS2_ENmLaps( ATs, AENm, AP->n[cBS2_rrcRadENm] );
   tBS_Val *qTs[9]; memcpy( qTs, ATs, sizeof(void*)*8 ); qTs[8] = (tBS_Val*)ALapOrg;
   tBS_Val *qOut[3] = {ADev,ABlr,ASrp};
-  BS_CPB( cpb_RadonShannon, (3<<8)|9, cN, qTs, qOut ); }
+  BS_CPB( cpb_RadonMMShannon, (3<<8)|9, cN, qTs, qOut ); }
 
 //============= Filters (ad-hoc) =============
 //============================================
+
+// Having Lap(R0), Lap(R1) where 2*R0~=R1, one could improve spatial location "sign(Lap(R1))".
+static void inline mcSignSync1( int AL, tBS_Val *ALap0, tBS_Val *ALap1 ) { // -- sync signs
+  // If "sign(Lap(R1)) changes within an interval of sign(Lap(R0))=const<>0"
+  // then assign within that interval "sign(Lap(R1)):=sign(Lap(R0))".
+  int qL = 0; ALap0[AL] = 0; for (int qi=0;qi<=AL;qi++) { int qV = ALap0[qi]; // simplify loop's condition
+  if (qV>0) { if (qL<0) { qV = qL; qL = 1; goto lab1; }; qL++; continue; };
+  if (qV<0) { if (qL>0) { qV = qL; qL =-1; goto lab1; }; qL--; continue; };
+  if (!qL) continue; qV = qL; qL = 0; lab1: int qLa = abs(qV);
+    if (qLa>4) { int qj = qi-qLa; int qM1 = ALap1[qj]; do 
+      if (ALap1[++qj]*qM1<0) { BS_VFil( qLa, ALap1+qi-qLa, qV>0?1:-1 ); break; } while (qj<qi-1); };
+  }; }
+
+static int xcpl_SignSyncR0, xcpl_SignSyncR1;
+static int icpl_SignSyncRadDesc( int AL, tBS_Val *ADat ) {
+  const int cR1 = xcpl_SignSyncR1; if (AL<cR1*2+9) { BS_ZFil( AL, ADat ); return AL; };
+  int       qR = xcpl_SignSyncR0; if (qR>(AL>>1)+1) qR = (AL>>1)+1;
+  const int cLA = BS_Align( AL ); tBS_Val *qLab = ADat+cLA, *qLas = ADat+cLA*2, *qAcc = ADat+cLA*3;
+  mcMovAve( AL, qR, ADat, qLab ); BS_SubS( AL, ADat, qLab ); 
+  mcMedian1( AL, qLab ); BS_Cpy( AL, qLab, qAcc ); BS_Abs( AL, qAcc );
+  while (qR>cR1) { qR = qR*2/3;
+    mcMovAve( AL, qR, ADat, qLas ); BS_SubS( AL, ADat, qLas ); mcMedian1( AL, qLas );
+    mcSignSync1( AL, qLas, qLab ); // sync signs
+    BS_Abs( AL, qLas ); BS_Add( AL, qLas, qAcc ); };
+  // leave
+  BS2_MimicLap( qAcc, qLab, AL ); BS_Cpy( AL, qLab, ADat ); return AL; };
+
+static int icpl_SignSyncRadAsc( int AL, tBS_Val *ADat ) {
+  const int cR1 = xcpl_SignSyncR1; if (AL<cR1*2+9) { BS_ZFil( AL, ADat ); return AL; };
+  const int cLA = BS_Align( AL ); tBS_Val *qLas = ADat+cLA, *qLab = ADat+cLA*2, *qAcc = ADat+cLA*3;
+  int       qR = xcpl_SignSyncR0; BS_Cpy( AL, ADat, qLas );
+  mcMovAve( AL, qR, qLas, ADat ); BS_SubA( AL, ADat, qLas ); 
+  mcMedian1( AL, qLas ); BS_Cpy( AL, qLas, qAcc ); BS_Abs( AL, qAcc );
+  while (qR<cR1) { qR = qR*3/2;
+    mcMovAve( AL, qR, ADat, qLab ); BS_SubS( AL, ADat, qLab );
+    // if (qR<cR1) BS_SubA( AL, qLab, ADat ); // opt mcShiftRgt( AL, qLab, 1 ) etc
+    mcSignSync1( AL, qLas, qLab ); BS_Cpy( AL, qLab, qLas ); // sync signs
+    BS_Abs( AL, qLab ); BS_Add( AL, qLab, qAcc ); };
+  // leave
+  BS2_MimicLap( qAcc, qLas, AL ); BS_Cpy( AL, qLas, ADat ); return AL; };
+
+void BS2_LapSignSync8( int AR0, int AR1, const tBS_Val *ADat, tBS_Val **ALaps, int AW, int AH ) {
+  BS_DataDup( 8, AW*AH, ADat, ALaps ); xcpl_SignSyncR0 = AR0; xcpl_SignSyncR1 = AR1;
+  BS_CPLA( AR0>=AR1?icpl_SignSyncRadDesc:icpl_SignSyncRadAsc, 8, cBS_AllDirsT, AW, AH, ALaps ); }
 
 //=============== Metrics ====================
 //============================================

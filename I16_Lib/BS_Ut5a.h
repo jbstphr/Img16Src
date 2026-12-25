@@ -1,10 +1,10 @@
-// I16_Ut5a.h : air-estimation in CPU (within downsampled frame)
+// VPF_Ut5a.h : air-estimation in CPU (within downsampled frame)
 // no CUDA to avoid complication against frames's dimension in main prcess
-#ifndef I16_UT5A_H_INCLUDED
-#define I16_UT5A_H_INCLUDED
+#ifndef VPF_UT5A_H_INCLUDED
+#define VPF_UT5A_H_INCLUDED
 
 #include "BS_GIni.h" // A wrapper around INI-files' (or registry's) API
-void BS5a_AirEstimationLoad( GIniFile *AF ); // load estimation parameters (called by I16_Init)
+void BS5a_AirEstimationLoad( GIniFile *AF ); // load estimation parameters (called by VPF_Init)
 int BS5a_AirEstimationEnabled(); // ">0: enabled some or another mode"
 
 void BS5a_AirEstimation( int AW, int AH, const tBS_Val *AFrm, const char *ADbgPfx, int AAdj ); // forks air-detection thread
@@ -18,4 +18,4 @@ typedef struct { // results of air-detection thread
 void BS5a_AirEstimationWait( tAirEstimationWait *AAEW ); // wait for forked air-detection thread
   // _AirEstimation('Frm') shall be unshanged until this point; it rets Ai...
 
-#endif // I16_UT5A_H_INCLUDED
+#endif // VPF_UT5A_H_INCLUDED

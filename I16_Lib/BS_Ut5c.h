@@ -1,4 +1,4 @@
-// I16_Ut5c.h : quad-laps' treatment (CPU-only)
+// VPF_Ut5c.h : quad-laps' treatment (CPU-only)
 // The term "quadrature" here refers to "pi/4 from the radio" (not one of
 // "K.F.W.Gauss's quadratures"). Initially there are 4 quad-laps from 8 basic
 // dir-averages. Quad-laps give "locally robust but globally uncertain sign"
@@ -17,13 +17,13 @@
 //  - _QuadLaps(...,bufp)
 //  - LaplacianAccumulator += _QuadLapsWait()
 
-#ifndef I16_UT5C_H_INCLUDED
-#define I16_UT5C_H_INCLUDED
+#ifndef VPF_UT5C_H_INCLUDED
+#define VPF_UT5C_H_INCLUDED
 
 
 #include "BS_GIni.h" // A wrapper around INI-files' (or registry's) API
 int BS5c_QuadLapsEnabled(); // >0:is enabled
-void BS5c_QuadLapsLoad( GIniFile *AF ); // load estimation parameters (called by I16_Init)
+void BS5c_QuadLapsLoad( GIniFile *AF ); // load estimation parameters (called by VPF_Init)
 
 const int cBS5c_QuadLaps = 8; // caller reserves #pointers for quad-laps treatment
 tBS_Val **BS5c_QuadLapsAlloc( int AW, int AH, tBS_Val **ABufs, // pointer to allocated buffers
@@ -40,4 +40,4 @@ void BS5c_QuadLaps( int AW, int AH, tBS_Val **ALaps, bool ACUDA, // forks quad-l
 
 tBS_Val *BS5c_QuadLapsWait(); // wait for forked quad-laps thread
 
-#endif // I16_UT5C_H_INCLUDED
+#endif // VPF_UT5C_H_INCLUDED

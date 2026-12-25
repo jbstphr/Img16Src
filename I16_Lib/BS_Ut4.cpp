@@ -1,7 +1,6 @@
-// I16_Ut4.cpp : the routines with (~mostly) CPU|CUDA as parameter
+// VPF_Ut4.cpp : the routines with (~mostly) CPU|CUDA as parameter
 // the routines here use fixed frames; CPU:BS2_Dim=>BS2_W,BS2_H, CUDA:BS3_Dim=>BS3_W,BS3_H
 // by S.B.
-
 #include "stdafx.h"
 #include "math.h"
 #include "BS_Ut0.h"

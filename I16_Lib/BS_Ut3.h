@@ -1,11 +1,11 @@
-// I16_Ut3.h : CUDA mid-level routines (certain dimension either as CUDA basic & CPU mid-level)
+// VPF_Ut3.h : CUDA mid-level routines (certain dimension either as CUDA basic & CPU mid-level)
 // the routines here use fixed frames BS3_Dim=>BS3_W,BS3_H
 
-#ifndef I16_UT3_H_INCLUDED
-#define I16_UT3_H_INCLUDED
+#ifndef VPF_UT3_H_INCLUDED
+#define VPF_UT3_H_INCLUDED
 
 #include "BS_Ut2.h"
-//================= commons ==================
+//========== CUDA mid-level commons ==========
 //============================================
 void BS3_Dim( int AW, int AH, int ADbgDmp=0 ); // assigns|returns standard frame's dimensions
 int BS3_W(); int BS3_H(); int BS3_DbgDmp();
@@ -27,11 +27,6 @@ void BS3_RidgeByConductors( tBS_Val *ARdg, const tBS_Val *ACDev, // mimic a ridg
   const tBS_Val *ACDer0, const tBS_Val *ACDer1 ); // (the conductors shall be normalized)
   // inp Rdg - laplacian; Cnd - positive conductor ~|Lap| o r|Deviation|, CDer - negative conductors (|Der3x3|)
 
-void BS3_MxLapXLimbo( int ARad, float AK, int ATolGap, int AZ0, float AKAO,
-  tBS_Val *ALap, tBS_Val **ATs, tBS_Val *ATmpH ); // MxLapStd with ~extended_limbo
-  // "TolGap<0" - increment_mode, ">=0" - filter_mode
-  // refer topic ~"_MxLapXLimbo" in _ReadMe_GenC12.txt
-
 //========= Gamut's transformations ==========
 //============================================
 void BS3_Cut( const tBS2_Cut *AP, tBS_Val *ADat ); // cut & rescale
@@ -40,15 +35,36 @@ void BS3_HistCut( const tBS2_HistCut *AP, tBS_Val *ADat, const tBS_Val *ARef, tB
 // gamma-correction
 void BS3_Gamma( float AGamma, int AGam, tBS_Val *ADat, int AGamStep=0 ); // apply gamma-curve
 
-//=========== Filters (conscious) ============
-//============================================
+//=========== Radon Split ============
+//====================================
+void BS3_MxLapXLimbo( int ARad, float AK, int ATolGap, int AZ0, float AKAO,
+  tBS_Val *ALap, tBS_Val **ATs, tBS_Val *ATmpH ); // MxLapStd with ~extended_limbo
+  // "TolGap<0" - increment_mode, ">=0" - filter_mode
+  // refer topic ~"_MxLapXLimbo" in _ReadMe_GenC12.txt
+
+void BS3_RDAves8( const tBS_Val *AOrg, tBS_Val **AA8, int AR ); // directional averages
+void BS3_RDNLaps8( const tBS_Val *AOrg, tBS_Val **ADat8 ); // NoiseLap basic
+void BS3_RDNLaps8( const tBS_Val *AOrg, tBS_Val **ADat8, int AR, tBS_Val *ATmp ); // NoiseLap reshuffled
+void BS3_RDLimK( tBS_Val **ANL8, int AThrLg, float ALimK, tBS_Val *ANLA, tBS_Val *ANLC ); // Radon Despeckle core
+  // estimates (uncorrelated as possible) speckle-less-statistics: "average", "-laplacian"
+void BS3_RDNoise( tBS_Val **ANL8, int AThrLg, tBS_Val *ANoise ); // RadonShannon_noise
+  // inp    NL8: noise-laplacians (inverted sign; around zero)
+  //      ThrLg: regul_add*100 or threshold_log2
+  // out  Noise: estimated noise 
+void BS3_RDNoiseNaive( tBS_Val **ANL8, tBS_Val *ANoise ); // RadonShannon_noise_naive
+void BS3_RDNoiseFltr2( const tBS_Val *ANaive, tBS_Val *ABasic ); // filter RadonShannon_noise
+
+// quadrature signed RadonDeviation
+void BS3_RDQsMorph( tBS_Val **ANL8, int ARad, int ALim ); // the morphology of quadrature signed RadonDeviation
+
+// RadonMinMax_Shannon
 void BS3_RadonMM( const tBS2_RadonMM *AP, const tBS_Val *ALapOrg, 
   tBS_Val *ADev, tBS_Val *ABlr, tBS_Val *ASrp, tBS_Val *AENm,
-  tBS_Val **ATs, tBS_Val **AQuadLapsH ); // core stats of rough Radon 
+  tBS_Val **ATs, tBS_Val **AQuadLapsH ); // RadonMinMax_Shannon
   // outs: Dev:Radon' deviation, Blr:blurlap, Srp:sharplap.
   // out optional: sum(edge-naive-mimic-laps) as addition to Srp.
   // out optional: quadlaps. The concept of quad-laps is "locally robust but globally uncertain sign",
   // if RadQ=0 then output 4 quad-laps (other 4 would be identical);
   //           else output 8 quad-laps (with anisotropic blur).
 
-#endif // I16_UT3_H_INCLUDED
+#endif // VPF_UT3_H_INCLUDED

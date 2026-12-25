@@ -1,3 +1,4 @@
+// VPF_Ut0.cpp : CPU general-purpose utilities
 // by S.B.
 #include "stdafx.h"
 #include "BS_Cmn.h"
@@ -24,7 +25,7 @@ static void iLnSetDir( tBS_LIRec &AR, int ADir, int APass ) { AR.rDir = ADir; AR
   case  5: imcLnSetInc( AR, 0, 1, 0 ); imcLnSetISt( AR, 0, 0, 1, 0 ); break; // vert '|' top->btm
   case  3: imcLnSetInc( AR, 1, 1, 0 ); if (!APass) imcLnSetISt( AR, 0, 0, 1, 0 ); else imcLnSetISt( AR, 0, 1, 0, 1 ); break; // diag '\' lft,top->rgt,btm
   case  7: imcLnSetInc( AR,-1, 1, 0 ); if (!APass) imcLnSetISt( AR, 0, 0, 1, 0 ); else imcLnSetISt( AR,-1, 1, 0, 1 ); break; // diag '/' rgt,top->lft,btm
-  case    2: imcLnSetInc( AR, 1, 0, 3 ); if (!APass) imcLnSetISt( AR, 0, 0, 0, 1 ); else imcLnSetISt( AR, 3, 0, 3, 0 ); break; // diag '\-' lft,top->rgt,btm
+  case  2: imcLnSetInc( AR, 1, 0, 3 ); if (!APass) imcLnSetISt( AR, 0, 0, 0, 1 ); else imcLnSetISt( AR, 3, 0, 3, 0 ); break; // diag '\-' lft,top->rgt,btm
   case  4: imcLnSetInc( AR, 0, 1, 3 ); if (!APass) imcLnSetISt( AR, 0, 0, 1, 0 ); else imcLnSetISt( AR, 0, 3, 0, 3 ); break; // diag '|\' lft,top->rgt,btm
   case  6: imcLnSetInc( AR, 0, 1,-3 ); if (!APass) imcLnSetISt( AR,-1, 0,-1, 0 ); else imcLnSetISt( AR,-1, 3, 0, 3 ); break; // diag '/|' rgt,top->lft,btm
   default: imcLnSetInc( AR,-1, 0, 3 ); if (!APass) imcLnSetISt( AR,-1, 0, 0, 1 ); else imcLnSetISt( AR,-4, 0,-3, 0 ); break; // diag '-/' rgt,top->lft,btm
@@ -399,15 +400,8 @@ void BS_Med( int AR, int AW, int AH, const tBS_Val *ASrc, tBS_Val *ADst ) { swit
   case 3: BS_CPK( 3, mcXMedNxN<3>, AW, AH, ASrc, ADst ); break; case 4: BS_CPK( 4, mcXMedNxN<4>, AW, AH, ASrc, ADst ); break;
   case 5: BS_CPK( 5, mcXMedNxN<5>, AW, AH, ASrc, ADst ); break; case 6: BS_CPK( 6, mcXMedNxN<6>, AW, AH, ASrc, ADst ); break;
   case 7: BS_CPK( 7, mcXMedNxN<7>, AW, AH, ASrc, ADst ); break; case 8: BS_CPK( 8, mcXMedNxN<8>, AW, AH, ASrc, ADst ); break;
-  case 9: BS_CPK( 9, mcXMedNxN<9>, AW, AH, ASrc, ADst ); break; default: ErrMsg( "BS_Med params" ); }; }
-
-// temp
-template<int cR> int __fastcall mcMedBNxN( const tBS_Val *AInp ) { const int cN = (cR<<1)+1; tBS_Val qB[cN*cN];
-  memcpy( qB, AInp, sizeof(qB) ); mcSortBAs<tBS_Val,cN*cN,cN*cN-1>( qB ); return qB[cN*cN-1]-qB[0]; }
-
-void BS_MedB( int AR, int AW, int AH, const tBS_Val *ASrc, tBS_Val *ADst ) {
-  BS_CPK( 1, mcMedBNxN<1>, AW, AH, ASrc, ADst );
-}
+  case 9: BS_CPK( 9, mcXMedNxN<9>, AW, AH, ASrc, ADst ); break; case 0: BS_Cpy( AW*AH, ASrc, ADst ); break;
+  default: ErrMsg( "BS_Med params" ); }; }
 
 // absolute derivation Rad=1
 static int icpl_DrA1( int AL, tBS_Val *ADat ) { int qV0 = ADat[0], qV1 = ADat[1]; ADat[0] = 0; AL--; // absolute derivation
@@ -422,72 +416,21 @@ void BS_DrA3x3( int AW, int AH, tBS_Val *ADat ) { const int cN = AW*AH; tBS_Val 
 void BS_DrA3x3( int AW, int AH, tBS_Val *ADat, tBS_Val **ADrXY ) { const int cN = AW*AH;  // -- sum(abs(XYders)); keep the Ders
   BS_Dr1( AW, AH, ADat, ADrXY[0], ADrXY[1], false ); BS_Cpy( cN, ADrXY[0], ADat ); BS_Add( cN, ADrXY[1], ADat ); }
 
-//======= Radon-Shannon-denoise =======
-//=====================================
-#if 1
-template <int cThrLg, int cReg> static int __fastcall imccpb_Noise( tBS_Val *ADat8 ) { 
-  // inp:eight values "Blr(Org,rad,dir]-Org"; out:"basic RadonShannon_noise".
-  // "RadonDeviation~=0":max_noise (i.e subtract thick lap), ">=1 shl ThrLg":min_noise (i.e. subtract thin lap)
-  int qD = 0; for (int qi2=0;qi2<4;qi2++) qD += abs(ADat8[qi2]-ADat8[qi2+4]);
-  if (!qD) return ADat8[0]; int qN = 8-(qD>>cThrLg); if (qN==8) return mcSum<tBS_Val,8>( ADat8 )/(8+cReg);
-  if (qN<1) qN = 1; int qZ = 0; for (int qi4=0;qi4<qN;qi4++) { int qMnJ = 0, qMn = ADat8[qi4];
-    for (int qj=qi4+1;qj<8;qj++) { int qV = ADat8[qj]; if (abs(qMn)>abs(qV)) { qMn = qV; qMnJ = qj; }; }; // for j
-    if (qMnJ) ADat8[qMnJ] = ADat8[qi4]; qZ += qMn; }; return qZ/(qN+cReg); } // for i4
-#else
-template <int cThrLg, int cReg> static int __fastcall imccpb_Noise( tBS_Val *ADat8 ) { 
-  int qD = 0; for (int qi2=0;qi2<4;qi2++) qD += abs(ADat8[qi2]-ADat8[qi2+4]);
-  if (!qD) return ADat8[0]; int qN = 8-(qD>>cThrLg); if (qN==8) return 8;
-  if (qN<1) qN = 1; int qZ = 0; for (int qi4=0;qi4<qN;qi4++) { int qMnJ = 0, qMn = ADat8[qi4];
-    for (int qj=qi4+1;qj<8;qj++) { int qV = ADat8[qj]; if (abs(qMn)>abs(qV)) { qMn = qV; qMnJ = qj; }; }; // for j
-    if (qMnJ) ADat8[qMnJ] = ADat8[qi4]; qZ += qMn; };
-  if (qN<1)
-    qN = qN;
-  return qN; } // for i4
-#endif
-#if 1 // subjective operation
-  static int iNoiseLimboMn( tBS_Val *ADat ) {
-    tBS_Val qDat[8]; BS_Cpy( 8, ADat, qDat );
-    for (int qi=0;qi<8;qi++) {
-      int qU = qDat[(qi-1)&7], qV = qDat[(qi+1)&7];
-      if (abs(qU)>abs(qV)) qU = qV; qV = qDat[qi]; 
-      if ((qV<0 && qU<qV-1) || (qV>0 && qU>qV+1)) qV = (qV+qU)>>1;
-      ADat[qi] = qV; };
-    return 8;
-  }
-#endif
-void BS_Noise( int AR, int AW, int AH, // -- basic RadonShannon_noise
-  const tBS_Val *AOrg, tBS_Val *ANoise, tBS_Val **ATs8, int AThrLg ) {
-  static const tBS_CPBProc cProcs[4][12] = {
-    {imccpb_Noise< 5,0>,imccpb_Noise< 6,0>,imccpb_Noise< 7,0>,imccpb_Noise< 8,0>,imccpb_Noise< 9,0>,imccpb_Noise<10,0>,
-     imccpb_Noise<11,0>,imccpb_Noise<12,0>,imccpb_Noise<13,0>,imccpb_Noise<14,0>,imccpb_Noise<15,0>,imccpb_Noise<16,0>},
-    {imccpb_Noise< 5,1>,imccpb_Noise< 6,1>,imccpb_Noise< 7,1>,imccpb_Noise< 8,1>,imccpb_Noise< 9,1>,imccpb_Noise<10,1>,
-     imccpb_Noise<11,1>,imccpb_Noise<12,1>,imccpb_Noise<13,1>,imccpb_Noise<14,1>,imccpb_Noise<15,1>,imccpb_Noise<16,1>},
-    {imccpb_Noise< 5,2>,imccpb_Noise< 6,2>,imccpb_Noise< 7,2>,imccpb_Noise< 8,2>,imccpb_Noise< 9,2>,imccpb_Noise<10,2>,
-     imccpb_Noise<11,2>,imccpb_Noise<12,2>,imccpb_Noise<13,2>,imccpb_Noise<14,2>,imccpb_Noise<15,2>,imccpb_Noise<16,2>},
-    {imccpb_Noise< 5,3>,imccpb_Noise< 6,3>,imccpb_Noise< 7,3>,imccpb_Noise< 8,3>,imccpb_Noise< 9,3>,imccpb_Noise<10,3>,
-     imccpb_Noise<11,3>,imccpb_Noise<12,3>,imccpb_Noise<13,3>,imccpb_Noise<14,3>,imccpb_Noise<15,3>,imccpb_Noise<16,3>} };
-  int cReg = AThrLg/100; AThrLg %= 100; AThrLg -= 5; if (cReg>=mcASz(cProcs) || AThrLg<0 || AThrLg>11) {
-    ErrMsg( "BS_Noise (threshold's log2)" ); return; }; 
-  const int cN = AW*AH; BS_DataDup( 8, cN, AOrg, ATs8 ); BS_MovAve( AR, AW, AH, ATs8 );
-  #if 1 // subjective operation
-    BS_CPB( iNoiseLimboMn, 8, cN, ATs8 );
-  #endif
-  for (int qi=0;qi<8;qi++) BS_SubA( cN, AOrg, ATs8[qi] );
-  BS_CPB( cProcs[cReg][AThrLg], 8|cCPBNDD, cN, ATs8, ANoise ); }
-
-void BS_MxLapRngZ( int AZ, int AN, tBS_Val *ALap ) { if (AZ<=0) return; // -- "if |Lap[i]|<Z then Lap[i]>>=2"
+//======= DirLaps Commons =======
+//===============================
+// most standard MaxLap; 
+static void iMxLapRngZ( int AZ, int AN, tBS_Val *ALap ) { if (AZ<=0) return; // -- "if |Lap[i]|<Z then Lap[i]>>=2"
   for (int qi=0;qi<AN;qi++) { int qV = ALap[qi], qA = abs(qV); if (qA<AZ) ALap[qi] = (qV<0)?-(qA>>2):qA>>2; }; }
-
 static inline int iMx4( const tBS_Val *A ) { int M = A[0]; for (int i=1;i<4;i++) { int v = A[i<<1]; if (abs(M)<abs(v)) M = v; }; return M; }
 static int __fastcall mccpb_MxLapStd8( tBS_Val *ADat ) { return (iMx4(ADat)+iMx4(ADat+1))>>1; }
-int BS_MxLapStd( // -- reduce shot_noise after RadonShannon_noise
+int BS_MxLapStd( // -- most standard MaxLap; 
   int AR, int AW, int AH, tBS_Val *ALap, tBS_Val **ATs, float AK, int AZ0, int AZ1, float AShear ) { 
   // call-sequence: "_MxLapRngZ(Z0); MaxLap; _MxLapRngZ(Z1)"
-  if (AR<1) return 0; const int cN = AW*AH; BS_MxLapRngZ( AZ0, cN, ALap );
+  if (AR<1) return 0; const int cN = AW*AH; iMxLapRngZ( AZ0, cN, ALap );
   const float cEps = 1e-3f; const bool cJoin = (AK>cEps)&&(AK<1-cEps);
   if (cJoin) BS_Cpy( cN, ALap, ATs[9] ); int cNDD; switch (AR) {
   case  1: { const int cDir4[4] = {1,3,5,7}; BS_DataDup( 4, cN, ALap, ATs ); BS_MovAve( 1, AW, AH, ATs, cDir4, 4 );
-    BS_CPB( mccpb_MxA<4>, 4|cCPBNDD, cN, ATs, ALap ); BS_MxLapRngZ( BS_MxLapZ1dflt(AZ0,AZ1), cN, ALap );
+    BS_CPB( mccpb_MxA<4>, 4|cCPBNDD, cN, ATs, ALap ); iMxLapRngZ( BS_MxLapZ1dflt(AZ0,AZ1), cN, ALap );
     if (AK<cEps) { BS_Ave3x3( AW, AH, ALap, ATs[4] ); BS_Add( cN, ATs[4], ALap ); mcShiftRgt( cN, ALap, 1 ); };
     cNDD = 4; }; break;
   default: {
@@ -495,12 +438,24 @@ int BS_MxLapStd( // -- reduce shot_noise after RadonShannon_noise
     BS_DataDup( 8, cN, ALap, ATs ); BS_MovAve( AR, AW, AH, ATs );
     BS_CPB( AR>2?mccpb_MxLapStd8:mccpb_MxA<8>, 8|cCPBNDD, cN, ATs, ALap );
     BS2A_ShearCPU( 0, -AShear, ALap, ATs[0] );
-    BS_MxLapRngZ( BS_MxLapZ1dflt(AZ0,AZ1), cN, ALap );
+    iMxLapRngZ( BS_MxLapZ1dflt(AZ0,AZ1), cN, ALap );
     if (AK<cEps) { BS_Ave3x3( AW, AH, ALap, ATs[8] ); BS_Cpy( cN, ATs[8], ALap ); };
     cNDD = 8; }; }; // switch R
   if (AK<cEps) return cNDD; BS_VMul( cN, ALap, AK );
   if (cJoin) { BS_VMul( cN, ATs[9], 1-AK ); BS_Add( cN, ATs[9], ALap ); };
   return cNDD; } // returns #NDD of dir averages in TS^
+
+// Radon_statistics
+static int __fastcall icpb_RadonLap8( tBS_Val *ADat ) { int qZ = 0, qD = 0; for (int qi=0;qi<4;qi++) {
+  int qV0 = ADat[qi], qV1 = ADat[qi+4]; qZ += mcsign<1>(qV0); qZ += mcsign<1>(qV1); qD += abs(qV0-qV1); }; return mcRg( qZ*mcsqrtu(qD) ); }
+static int __fastcall icpb_RadonSig8( tBS_Val *ADat ) { int qZ = 0; for (int qi=0;qi<8;qi++) qZ += mcsign<1>(ADat[qi]); return qZ; }
+static int __fastcall icpb_RadonDev8( tBS_Val *ADat ) { int qD = 0; for (int qi=0;qi<4;qi++) qD += abs(ADat[qi]-ADat[qi+4]); return mcRg( qD>>2 ); }
+static int __fastcall icpb_RadonSum8( tBS_Val *ADat ) { int qZ = mcSum<tBS_Val,8>( ADat ); return mcRg( qZ>>3 ); }
+void BS_RadonStt8( int AW, int AH, tBS_Val **A, tBS_Val *ALap, int ATag ) { switch (ATag) { // -- Radon_statistics
+  case  1: BS_CPB( icpb_RadonSig8, 8|cCPBNDD, AW*AH, A, ALap ); break;
+  case  2: BS_CPB( icpb_RadonDev8, 8|cCPBNDD, AW*AH, A, ALap ); break;
+  case  3: BS_CPB( icpb_RadonSum8, 8|cCPBNDD, AW*AH, A, ALap ); break;
+  default: BS_CPB( icpb_RadonLap8, 8|cCPBNDD, AW*AH, A, ALap ); }; } 
 
 //=========== down-/up-sample 2x2 ============
 //============================================

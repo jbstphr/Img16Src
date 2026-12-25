@@ -1,5 +1,4 @@
-// I16_Ut2a.cpp : CPU mid-level routines addition
-
+// VPF_Ut2a.cpp : CPU mid-level routines addition
 // by S.B.
 #include "stdafx.h"
 #include "math.h"
@@ -8,12 +7,11 @@
 #include "BS_Ut2.h"
 #include "BS_Ut2a.h"
 
-//=========== Skew/Shear ============
+//==== 2D-HermiteLike Skew/Shear ====
 //===================================
 
 //// CPU ////
 // suffix '0' means 'inp'; suffix '1' means 'out'; Stride is the same for inp & out
-
 static void iLnShear( int AFill, float AShear, int AS, int AL0, const tBS_Val *A0, int AL1, tBS_Val *A1 ) {
   float cShearFloor = (float)floor(AShear); AShear -= cShearFloor;
   int   cPixOfs = (AL0>>1)-(AL1>>1), cShearInt = (int)cShearFloor, c1 = (AL0-1)*AS;

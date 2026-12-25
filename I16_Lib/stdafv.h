@@ -1,6 +1,6 @@
 // in might be includes into "stdafx.h", into "kernel.cu"
-#ifndef I16_INCV_H_INCLUDED
-#define I16_INCV_H_INCLUDED
+#ifndef VPF_INCV_H_INCLUDED
+#define VPF_INCV_H_INCLUDED
 
   #define mcASz( AnArray ) ((int)(sizeof(AnArray)/sizeof(AnArray[0])))
   #define mcSwap( tN, A, B ) { tN T=(tN)(A); A=(tN)(B); B=T; }
@@ -33,7 +33,7 @@
   void WriteLn( const char *AMsg ); // WriteLn() to ~a console
   void ErrMsg( const char *AMsg ); // WriteLn( "ERR " Msg )
   extern int xDbgDmp; // extern char *xDbgPfx, *xDbgSfx; // dbg_output_label is 'strcat(DbgSfx,...)+printf(DbgPfx)'
-  extern int xN, xModeId; // the parameters of I16_Init, I16_Invoke
+  extern int xN, xModeId; // the parameters of VPF_Init, VPF_Invoke
   extern int xPars[]; // defined by _ParSet
   const int  cParCUDA       = 0, // 0:"CPU", 1:"CUDA"
              cParIniSetDflt = 1; // 1:IniFile.SGetStr overwrites certains section<s>
@@ -63,6 +63,6 @@
   template <class tA> inline HSTnDEV float mcHerLikStdSpline( int AFill, float AT, const tA *A4 ) { // -- select HermiteLike-spline
     return AFill&cHerLikFs? mcHerLikB3( AT, A4 ) : mcHerLikPB( AT, A4 ); } // 'bicubic' is sharp; 'Bourke' is blur
     // as debug return (A4[1]+A4[2])/2
-#endif // I16_INCV_H_INCLUDED
+#endif // VPF_INCV_H_INCLUDED
 
  

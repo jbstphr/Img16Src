@@ -1,6 +1,5 @@
-// I16_Ut5d.cpp : mask-recount (CPU-only)
+// VPF_Ut5d.cpp : mask-recount (CPU-only)
 // by S.B.
-
 #include "stdafx.h"
 #include "math.h"
 #include "BS_Cmn.h"
@@ -24,7 +23,7 @@ static struct { // used by 'Wrapper.mskGDi_ReCount'
   {-123, 123, 156, 0, 102} // rg0 rg1 tg0 tg1 Rad
 };
 
-void BS5d_MskLoad( GIniFile *AF ) { // load estimation parameters (called by I16_Init)
+void BS5d_MskLoad( GIniFile *AF ) { // load estimation parameters (called by VPF_Init)
   ixMskEnabled = atoi( AF->SGetStr( "nEnabled", "0" ) ); if (ixMskEnabled<=0) return;
   if (xPars[cParIniSetDflt]>0) { char qS[256]; // only override ini-profile
     sprintf( qS, "%d %d; t0 t1 Blk", ixGDi.rT[0], ixGDi.rT[1] );

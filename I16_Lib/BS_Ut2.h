@@ -1,12 +1,12 @@
-// I16_Ut2.h : CPU mid-level routines with standard dimension
+// VPF_Ut2.h : CPU mid-level routines with standard dimension
 // the routines here typically work with default frames BS2_Dim=>BS2_W,BS2_H
 // optional params ~'N' or ~'W,H' pass non-default dimensions in some routines
 
-#ifndef I16_UT2_H_INCLUDED
-#define I16_UT2_H_INCLUDED
+#ifndef VPF_UT2_H_INCLUDED
+#define VPF_UT2_H_INCLUDED
 
-//================= commons ==================
-//============================================
+//========== CPU mid-level commons ==========
+//===========================================
 void BS2_Dim( int AW, int AH ); // assigns|returns standard frame's dimensions
 int BS2_W(); int BS2_H();
 void BS2_MimicLap( const tBS_Val *ADat, tBS_Val *ALap, int AN=0 ); // mimic |Dat| and sign(Lap)
@@ -27,12 +27,6 @@ void BS2_RidgeByConductors( tBS_Val *ARdg, const tBS_Val *ACDev, // mimic a ridg
   const tBS_Val *ACDer0, const tBS_Val *ACDer1 ); // (the conductors shall be normalized)
   // inp Rdg - laplacian; CDev - positive conductor ~|Lap| or |Deviation|, CDer - negative conductors (|Der3x3|)
 
-void BS2_MxLapXLimbo( int ARad, float AK, int ATolGap, int AZ0, float AKAO,
-  tBS_Val *ALap, tBS_Val **ATs, int AW=0, int AH=0 ); // MxLapStd with ~extended_limbo
-  // "TolGap<0" - increment_mode, ">=0" - filter_mode
-  // refer topic ~"_MxLapXLimbo" in _ReadMe_GenC12.txt
-  // wrn: set "Shear=0" if use byproduct directional averages in TS[]
-  
 //========= Gamut's transformations ==========
 //============================================
 typedef struct{int n[3];float f[2];}tBS2_Cut; const int // cut & rescale
@@ -56,23 +50,48 @@ extern int xBS2_rhCatchMM[]; // mn,mx
 void BS2_GammaCrv( float AGamma, int AGam, unsigned *ACrv, int AGamStep=0 ); // gamma-curve for specified gamut
 void BS2_Gamma( float AGamma, int AGam, tBS_Val *ADat, int AGamStep=0, int AN=0 ); // apply gamma-curve
 
-//=========== Filters (conscious) ============
-//============================================
+//=========== Radon Split ============
+//====================================
+void BS2_MxLapXLimbo( int ARad, float AK, int ATolGap, int AZ0, float AKAO,
+  tBS_Val *ALap, tBS_Val **ATs, int AW=0, int AH=0 ); // MxLapStd with ~extended_limbo
+  // "TolGap<0" - increment_mode, ">=0" - filter_mode
+  // refer topic ~"_MxLapXLimbo" in _ReadMe_GenC12.txt
+  // wrn: set "Shear=0" if use byproduct directional averages in TS[]
+
+void BS2_RDAves8( const tBS_Val *AOrg, tBS_Val **AA8, int AR ); // directional averages
+void BS2_RDNLaps8( const tBS_Val *AOrg, tBS_Val **ADat8 ); // NoiseLap basic
+void BS2_RDNLaps8( const tBS_Val *AOrg, tBS_Val **ADat8, int AR, tBS_Val **ATs2 ); // NoiseLap reshuffled
+void BS2_RDLimK( tBS_Val **ANL8, int AThrLg, float ALimK, tBS_Val *ANLA, tBS_Val *ANLC ); // Radon Despeckle core
+  // estimates (uncorrelated as possible) speckle-less-statistics: "average", "-laplacian"
+void BS2_RDNoise( tBS_Val **ANL8, int AThrLg, tBS_Val *ANoise ); // RadonShannon_noise
+  // inp    NL8: noise-laplacians (inverted sign; around zero)
+  //      ThrLg: regul_add*100 or threshold_log2
+  // out  Noise: estimated noise 
+void BS2_RDNoiseNaive( tBS_Val **ANL8, tBS_Val *ANoise ); // RadonShannon_noise_nave
+void BS2_RDNoiseFltr2( const tBS_Val *ANaive, tBS_Val *ABasic ); // filter RadonShannon_noise
+
+void BS2_RDQsMorph( tBS_Val **ANL8, int ARad, int ALim ); // the morphology of quadrature signed RadonDeviation
+
+// RadonMinMax_Shannon
 typedef struct{int n[5];}tBS2_RadonMM; const int // MnMx denoise
   cBS2_rrcRad   = 0, cBS2_rrcRadO  = 1, // basic radius, basic ortho-radius
   cBS2_rrcRadQ  = 2, cBS2_rrcRadQO = 3, // QuadLaps' radiuses
   cBS2_rrcRadENm= 4;                    // EdgeNaiveMimic_derivation's radius
 void BS2_RadonMM( const tBS2_RadonMM *AP, const tBS_Val *ALapOrg, 
   tBS_Val *ADev, tBS_Val *ABlr, tBS_Val *ASrp, tBS_Val *AENm,
-  tBS_Val **ATs, tBS_Val **AQuadLaps ); // core stats of rough Radon 
+  tBS_Val **ATs, tBS_Val **AQuadLaps ); // RadonMinMax_Shannon
   // outs: Dev:Radon' deviation, Blr:blurlap, Srp:sharplap.
   // out optional: sum(edge-naive-mimic-laps) as addition to Srp.
   // out optional: quadlaps. The concept of quad-laps is "locally robust but globally uncertain sign",
   // if RadQ=0 then output 4 quad-laps (other 4 would be identical);
   //           else output 8 quad-laps (with anisotropic blur).
 
+//=========== Filters (conscious) ============
+//============================================
+
 //============= Filters (ad-hoc) =============
 //============================================
+void BS2_LapSignSync8( int ARmx, int ARmn, const tBS_Val *ADat, tBS_Val **ALaps, int AW=0, int AH=0 );
 
 //=============== Metrics ====================
 //============================================
@@ -98,4 +117,4 @@ void BS2_Me8( tBS_Val *ADat, int ATag,
 //============ Experiments ===================
 //============================================
 
-#endif // I16_UT2_H_INCLUDED
+#endif // VPF_UT2_H_INCLUDED

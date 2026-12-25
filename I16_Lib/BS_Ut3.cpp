@@ -1,4 +1,4 @@
-// I16_Ut3.cpp : CUDA mid-level routines (certain dimension either as CUDA basic & CPU mid-level)
+// VPF_Ut3.cpp : CUDA mid-level routines (certain dimension either as CUDA basic & CPU mid-level)
 // the routines here use fixed frames BS3_Dim=>BS3_W,BS3_H
 // by S.B.
 #include "stdafx.h"
@@ -11,7 +11,7 @@
 #include "BS_Ut4.h"
 #include "BS_Ut7.h"
 
-//================= commons ==================
+//========== CUDA mid-level commons ==========
 //============================================
 static int ixW, ixH, ixDbgDmp; // standard frame-size for local operations
 void BS3_Dim( int AW, int AH, int ADbgDmp ) { ixW = AW; ixH = AH; ixDbgDmp = ADbgDmp; BC_Dim( AW, AH ); } // -- assigns standard frame's dimension
@@ -67,48 +67,6 @@ void BS3_RidgeByConductors( tBS_Val *ARdg, const tBS_Val *ACDev, // -- mimic a r
   extern void KRidgeByConductors(tBS_Val*,const tBS_Val*,const tBS_Val*,const tBS_Val*);
   KRidgeByConductors( ARdg, ACDev, ACDer0, ACDer1 ); }
 
-// MxLap with extended Limbo
-#if 0 // reserved code for skew
-  static void iMxLap16SkewCUDA( bool ADe, tBS_Val *APtrD, tBS_Val *ATmpH ) { const int cN = ixW*ixH; 
-    extern void iMxLap16Skew( bool, tBS_Val*,int,int); extern void KMxLapRngZ(int,tBS_Val*);
-    BC_Move( -cN*cBS_Sz, ATmpH, APtrD ); iMxLap16Skew( ADe, ATmpH, ixW, ixH ); BC_Move( cN*cBS_Sz, ATmpH, APtrD ); }
-#endif
-void BS3_MxLapXLimbo( int ARad, float AK, int ATolGap, int AZ0, float AKAO,
-  tBS_Val *ALap, tBS_Val **ATs, tBS_Val *ATmpH ) { // -- MxLapStd with ~extended_limbo
-  // called in BS_Ut5.cpp,_UnSharpCUDA{"RadMM,KMM,TGMM,ZMM,KAO"}; BS_Ut6.cpp,_DePoisson{"1,KU,0,0,0.0f"}
-  extern void KMxLapXLimbo(tBS_Val*,float,int,tBS_Val**,int); extern void KMxLapAutOscMsk(tBS_Val**,int); 
-  if (ARad<=0) return; BC_Cpy( ALap, ATs[0] ); int cNDD;
-  // disable BS2A_Shear here (as use byproduct directional averages in Ts[])
-  if (ATolGap<0) { // Lap+=K*MxLapStd
-    cNDD = BC_MxLapStd( ARad, ATs[0], ATs+1, 1.0f, AZ0, 0, 0.0f );
-    if (AK>1e-3f) { BC_VMul( ATs[0], AK ); BC_Add( ATs[0], ALap ); };
-  } else { // Lap:=Rng(Lap,low_est-TolGap,high_est+TolGap), _est:=K*func(MxLapStd,MxLapExact,Ave)
-    cNDD = BC_MxLapStd( ARad, ATs[0], ATs+1, 1.0f, AZ0, 0, 0.0f ); // BC_Write( "Qa.raw", 0, ALap ); 
-    KMxLapXLimbo( ALap, AK, ATolGap, ATs, cNDD );
-  };  
-  // KA0<>0:AutoOscillator (<0:copies dbgtrc's frames to Ts^)
-  bool qAODbgInf = false; if (AKAO<-1e-3f) { AKAO = -AKAO; qAODbgInf = true; }; if (AKAO>1e-3f) {
-    KMxLapAutOscMsk( ATs, cNDD ); BC_VMul( ATs[0], AKAO );
-    if (qAODbgInf) { BC_Cpy( ATs[0], ATs[1] ); BC_Cpy( ALap, ATs[2] ); };
-    const int cTg0 = 128; const tBS2_Cut cCut = {{0,512,512-cTg0},{0,0}};
-    BS3_Cut( &cCut, ATs[0] ); BC_VAdd( ATs[0], cTg0 ); BC_Mul( ATs[0], ALap, -9 );
-  }; } // of AutoOscillator
-
-  /*
-// -- |Counts| within continuous pos|neg intervals
-static void iCntsMxInterim( int AW, int AH, tBS_Val **ADat, tBS_Val **ATsH8 ) {
-  BC_Move(-AW*AH*cBS_Sz, ATsH8[0], ADat[0] ); BS2_CntsMxInternal( AW, AH, ATsH8 );
-  // BC_Move( AW*AH*cBS_Sz, ATsH8[0], ADat[1] ); BC_Ave5x5( ADat[1], ADat[0] ); }
-  BC_Move( AW*AH*cBS_Sz, ATsH8[0], ADat[0] ); }
-void BS3_CntsMx( const tBS_Val *ALap, tBS_Val **ATs, int Apyr, tBS_Val **ATsH8 ) { // inp:Lap, out:Sum of<~2 mx |counts|
-  const int cW = ixW, cH = ixH; BC_Cpy( ALap, ATs[0] );
-  if (Apyr<1) { iCntsMxInterim( cW, cH, ATs, ATsH8 ); return; };
-  BC_ScaleDn( Apyr, cW, cH, ATs[0], ATs[1], true );
-  iCntsMxInterim( cW>>Apyr, cH>>Apyr, ATs, ATsH8 );
-  BC_VMul( ATs[0], (float)(1<<Apyr) ); 
-  BC_ScaleUp( Apyr, cW>>Apyr, cH>>Apyr, ATs[0], ATs[1], true ); }
-*/
-
 //========= Gamut's transformations ==========
 //============================================
 // cut & rescale
@@ -139,8 +97,61 @@ void BS3_Gamma( float AGamma, int AGam, tBS_Val *ADat, int AGamStep ) { // -- ap
   BC_XLAT_Init( 0, qCrv, 0, AGam, -2, -2 ); delete qCrv;
   BC_XLAT_Apply( 0, ADat ); BC_XLAT_Release( 0 ); }
 
-//=========== Filters (conscious) ============
-//============================================
+//=========== Radon Split ============
+//=====================================
+// MxLap with extended Limbo
+void BS3_MxLapXLimbo( int ARad, float AK, int ATolGap, int AZ0, float AKAO,
+  tBS_Val *ALap, tBS_Val **ATs, tBS_Val *ATmpH ) { // -- MxLapStd with ~extended_limbo
+  // called in BS_Ut5.cpp,_UnSharpCUDA{"RadMM,KMM,TGMM,ZMM,KAO"}; BS_Ut6.cpp,_DePoisson{"1,KU,0,0,0.0f"}
+  extern void KMxLapXLimbo(tBS_Val*,float,int,tBS_Val**,int); extern void KMxLapAutOscMsk(tBS_Val**,int); 
+  if (ARad<=0) return; BC_Cpy( ALap, ATs[0] ); int cNDD;
+  // disable BS2A_Shear here (as use byproduct directional averages in Ts[])
+  if (ATolGap<0) { // Lap+=K*MxLapStd (increment mode)
+    cNDD = BC_MxLapStd( ARad, ATs[0], ATs+1, 1.0f, AZ0, 0, 0.0f );
+    if (AK>1e-3f) { BC_VMul( ATs[0], AK ); BC_Add( ATs[0], ALap ); };
+  } else { // Lap:=Rng(Lap,low_est-TolGap,high_est+TolGap), _est:=K*func(MxLapStd,MxLapExact,Ave)
+    cNDD = BC_MxLapStd( ARad, ATs[0], ATs+1, 1.0f, AZ0, 0, 0.0f ); // BC_Write( "Qa.raw", 0, ALap ); 
+    KMxLapXLimbo( ALap, AK, ATolGap, ATs, cNDD );
+  };  
+  // KA0<>0:AutoOscillator (<0:copies dbgtrc's frames to Ts^)
+  bool qAODbgInf = false; if (AKAO<-1e-3f) { AKAO = -AKAO; qAODbgInf = true; }; if (AKAO>1e-3f) {
+    KMxLapAutOscMsk( ATs, cNDD ); BC_VMul( ATs[0], AKAO );
+    if (qAODbgInf) { BC_Cpy( ATs[0], ATs[1] ); BC_Cpy( ALap, ATs[2] ); };
+    const int cTg0 = 128; const tBS2_Cut cCut = {{0,512,512-cTg0},{0,0}};
+    BS3_Cut( &cCut, ATs[0] ); BC_VAdd( ATs[0], cTg0 ); BC_Mul( ATs[0], ALap, -9 );
+  }; } // of AutoOscillator
+
+void BS3_RDAves8( const tBS_Val *AOrg, tBS_Val **AA8, int AR ) { BC_Ave8( AOrg, AA8, AR ); } // -- directional averages
+void BS3_RDNLaps8( const tBS_Val *AOrg, tBS_Val **ADat8 ) { // -- NoiseLap basic
+  for (int qi=0;qi<8;qi++) BC_SubA( AOrg, ADat8[qi] ); }
+void BS3_RDNLaps8( const tBS_Val *AOrg, tBS_Val **ADat8, int AR, tBS_Val *ATmp ) { // -- NoiseLap reshuffled
+  extern void KRDNLap1(const tBS_Val*,tBS_Val*,tBS_Val*,int); const int cShM = AR, cShW = BS3_W()*cShM; 
+  KRDNLap1( AOrg, ADat8[7], ATmp, cShM ); KRDNLap1( AOrg, ADat8[0], ATmp, cShM ); KRDNLap1( AOrg, ADat8[1], ATmp, cShM );
+  KRDNLap1( AOrg, ADat8[3], ATmp, cShW ); KRDNLap1( AOrg, ADat8[4], ATmp, cShW ); KRDNLap1( AOrg, ADat8[5], ATmp, cShW );
+  KRDNLap1( AOrg, ADat8[2], ATmp, cShW+cShM ); KRDNLap1( AOrg, ADat8[6], ATmp, cShW-cShM ); }
+void BS3_RDLimK( tBS_Val **ANL8, int AThrLg, float ALimK, tBS_Val *ANLA, tBS_Val *ANLC ) { // -- Radon Despeckle core
+  extern void KRDLimK(int,float,tBS_Val*,tBS_Val*,tBS_Val**); KRDLimK( AThrLg, ALimK, ANLA, ANLC, ANL8 ); }
+void BS3_RDNoise( tBS_Val **ANL8, int AThrLg, tBS_Val *ANoise ) { // -- RadonShannon_noise
+  extern void KRDNoise(int,int,tBS_Val**,tBS_Val*); KRDNoise( AThrLg%100, AThrLg/100, ANL8, ANoise ); }
+void BS3_RDNoiseNaive( tBS_Val **ANL8, tBS_Val *ANoise ) { // -- RadonShannon_noise_naive
+  extern void KRDNoiseNaive(tBS_Val**,tBS_Val*); KRDNoiseNaive( ANL8, ANoise ); }
+void BS3_RDNoiseFltr2( const tBS_Val *ANaive, tBS_Val *ABasic ) { // -- filter RadonShannon_noise
+  extern void KRDNoiseFltr2(tBS_Val*,const tBS_Val*); KRDNoiseFltr2( ABasic, ANaive ); }
+
+// quadrature signed RadonDeviation
+extern void KRDQuadLap(tBS_Val**);
+extern void KRDQuadLapChoice(tBS_Val*,const tBS_Val*,const tBS_Val*);
+extern void KRDQuadLapChoose(tBS_Val*,const tBS_Val*,const tBS_Val*,int);
+static void iRDQS( tBS_Val *ARDQS, tBS_Val *ABlr0, tBS_Val *ABlr1, tBS_Val *ATmp, int AT ) { // single quadrature
+  KRDQuadLapChoice( ARDQS, ABlr0, ABlr1 ); BC_Ave3x3( ARDQS, ATmp ); BC_Ave3x3( ATmp, ARDQS ); KRDQuadLapChoose( ARDQS, ABlr0, ABlr1, AT ); }
+void BS3_RDQsMorph( tBS_Val **ANL8, int ARad, int ALim ) { KRDQuadLap( ANL8 ); // -- the morphology of quadrature signed RadonDeviation
+  BC_Av1( ANL8[0], ANL8[4], ARad ); BC_Av5( ANL8[0], ANL8[5], ARad ); iRDQS( ANL8[0], ANL8[4], ANL8[5], ANL8[6], (int)(ALim*1.2f) );
+  BC_Av2( ANL8[1], ANL8[4], ARad ); BC_Av6( ANL8[1], ANL8[5], ARad ); iRDQS( ANL8[1], ANL8[4], ANL8[5], ANL8[6], ALim );
+  BC_Av3( ANL8[2], ANL8[4], ARad ); BC_Av7( ANL8[2], ANL8[5], ARad ); iRDQS( ANL8[2], ANL8[4], ANL8[5], ANL8[6], ALim );
+  BC_Av4( ANL8[3], ANL8[4], ARad ); BC_Av8( ANL8[3], ANL8[5], ARad ); iRDQS( ANL8[3], ANL8[4], ANL8[5], ANL8[6], ALim );
+  for (int qi=1;qi<4;qi++) BC_Add( ANL8[qi], ANL8[0] ); BC_VMul( ANL8[0], 0.25f ); } // plain summ of non_large_laplacians
+
+// RadonMinMax_Shannon
 static void iBS3_MovAve8( const tBS_Val *ALapOrg, int ARad, int ARadO, tBS_Val **ADs ) { // moving average by 8 dirs
   BC_Ave8( ALapOrg, ADs, ARad ); // standard average by 8 dirs
   if (ARadO<=0) return; tBS_Val *qOh = ADs[9]; // subtract orthogonal averages
@@ -176,10 +187,10 @@ static void iBS3_ENmLaps( tBS_Val **ALap8, tBS_Val *AENm, int ARad ) { // edge-n
   BC_ADr8( ALap8[7], qT, ARad ); BS3_MimicDat( ALap8[7], qT ); BC_Add( qT, AENm ); }
   //  BC_Write( "q3.raw", cN, AENm );
 
-extern void KRadonShannon(tBS_Val**,const tBS_Val*,tBS_Val*,tBS_Val*,tBS_Val*);
+extern void KRadonMM(tBS_Val**,const tBS_Val*,tBS_Val*,tBS_Val*,tBS_Val*);
 void BS3_RadonMM( const tBS2_RadonMM *AP, const tBS_Val *AOrg, 
   tBS_Val *ADev, tBS_Val *ABlr, tBS_Val *ASrp, tBS_Val *AENm,
-  tBS_Val **ATs, tBS_Val **AQuadLapsH ) { // -- core stats of rough Radon 
+  tBS_Val **ATs, tBS_Val **AQuadLapsH ) { // -- RadonMinMax_Shannon
   int qRad = AP->n[cBS2_rrcRad]; if (qRad>16) {
     ErrMsg( "WRN BS3_RadonMM(R>16) exceeds macro in kernel.cu" ); qRad = 16; };
   iBS3_MovAve8( AOrg, qRad, AP->n[cBS2_rrcRadO], ATs );
@@ -187,7 +198,8 @@ void BS3_RadonMM( const tBS2_RadonMM *AP, const tBS_Val *AOrg,
     iBS3_QuadLaps( ATs, AQuadLapsH, AP->n[cBS2_rrcRadQ], AP->n[cBS2_rrcRadQO] );
   if (AENm) // <optional> addition to ~Srp
     iBS3_ENmLaps( ATs, AENm, AP->n[cBS2_rrcRadENm] );
-  KRadonShannon( ATs, AOrg, ADev, ABlr, ASrp ); }
+  KRadonMM( ATs, AOrg, ADev, ABlr, ASrp ); }
+
 
 //============= Filters (ad-hoc) =============
 //============================================

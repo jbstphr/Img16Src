@@ -1,4 +1,4 @@
-// I16_Ut1.cpp : CUDA interconnect utilities
+// VPF_Ut1.cpp : CUDA interconnect utilities
 // the routines here mostly operate with fixed frames BC_Dim()
 // by S.B.
 #include "stdafx.h"
@@ -169,18 +169,16 @@ void BC_DrA3x3( tBS_Val *ADat, tBS_Val **ATs ) { // -- absolute derivation (Rad=
 extern void KAve3x3(const tBS_Val*,tBS_Val*); void BC_Ave3x3( const tBS_Val *AInp, tBS_Val *AOut ) { KAve3x3( AInp, AOut ); ikLeave( "BC_Ave3x3" ); }
 extern void KAve5x5(const tBS_Val*,tBS_Val*); void BC_Ave5x5( const tBS_Val *AInp, tBS_Val *AOut ) { KAve5x5( AInp, AOut ); ikLeave( "BC_Ave5x5" ); }
 extern bool KMed(const tBS_Val*,tBS_Val*,int); void BC_Med( const tBS_Val *AInp, tBS_Val *AOut, int AR ) {
-  if (KMed( AInp, AOut, AR )) ikLeave( "BC_Med" ); else ErrMsg( "KMed params" ); }
+  if (KMed( AInp, AOut, AR )) ikLeave( "BC_Med" ); else BC_Cpy( AInp, AOut ); }
 
-//======= Radon-Shannon-denoise =======
-//=====================================
-extern void KNoise(int,int,tBS_Val**,tBS_Val*); void BC_Noise( // -- basic RadonShannon_noise
-  const tBS_Val *AOrg, tBS_Val *ANoise, tBS_Val **ATs8, int AR, int AThrLg ) {
-  BC_Ave8( AOrg, ATs8, AR ); if (xBC_Err) return; for (int qi0=0;qi0<8;qi0++) BC_SubA( AOrg, ATs8[qi0] ); 
-  // this might balance StdDev's differene (not the morphology's!) against CPU 
-  // for (int qi1=0;qi1<8;qi1++) BC_VMul( ATs8[qi1], 0.97f );
-  KNoise( AThrLg%100, AThrLg/100, ATs8, ANoise ); ikLeave( "BC_Noise" ); }
+//=============== Reductions ================
+//===========================================
+extern double KMean(const tBS_Val*,tBS_Val*,tBS_Val*); double BC_Mean( const tBS_Val *AInp, tBS_Val *ATmp, tBS_Val *ATmpH ) {
+  double qRes = KMean( AInp, ATmp, ATmpH ); if (qRes>-1e36) return qRes; ikLeave( "BC_Mean"); return 0; }
 
-int BC_MxLapStd( // -- reduce shot_noise after RadonShannon_noise
+//======= DirLaps Commons =======
+//===============================
+int BC_MxLapStd( // -- most standard MaxLap
   int AR, tBS_Val *ALap, tBS_Val **ATs, float AK, int AZ0, int AZ1, float AShear ) {
   extern void KMxLapRngZ(int,tBS_Val*); extern void KMxLapStd(int,tBS_Val**,tBS_Val*);
   // call-sequence: "_MxLapRngZ(Z0); MaxLap; _MxLapRngZ(Z1)"
@@ -202,7 +200,5 @@ int BC_MxLapStd( // -- reduce shot_noise after RadonShannon_noise
   if (cJoin) { BC_VMul( ATs[9], 1-AK ); BC_Add( ATs[9], ALap ); };
   return cNDD; } // returns #NDD of dir averages in TS^
 
-//=============== Reductions ================
-//===========================================
-extern double KMean(const tBS_Val*,tBS_Val*,tBS_Val*); double BC_Mean( const tBS_Val *AInp, tBS_Val *ATmp, tBS_Val *ATmpH ) {
-  double qRes = KMean( AInp, ATmp, ATmpH ); if (qRes>-1e36) return qRes; ikLeave( "BC_Mean"); return 0; }
+void BC_RadonStt8( tBS_Val **A, tBS_Val *ALap, int ATag ) { // -- Radon_statistics
+  extern void KRadonStt8(tBS_Val**,tBS_Val*,int); KRadonStt8( A, ALap, ATag ); ikLeave( "BC_RadonStt8" ); }

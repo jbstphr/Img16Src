@@ -1,8 +1,8 @@
-// I16_Ut5.cpp : unsharpen's core for CPU|CUDA 
+// VPF_Ut5.cpp : unsharpen's core for CPU|CUDA 
 // frequent change needs 'synchronization|equivalence' between CPU & CUDA
 // by S.B.
 // cooperative debug with another data-series might require (in BS5_UnSharp_CPU) code
-// ~"int qOk = BS_Read( "D:\\SimC\\VPF\\I16_Tst\\q\\$a11_0000\\GC0.raw", cN*2, pH[2] );"
+// ~"int qOk = BS_Read( "D:\\SimC\\VPF\\VPF_Tst\\q\\$a11_0000\\GC0.raw", cN*2, pH[2] );"
 
 #include "stdafx.h"
 #include "math.h"
@@ -55,7 +55,7 @@ void BS5_UnSharpRecAdjust( int AW, int AH, const tUnSharp *AUSOrg, const tUnShar
   }; // if HaveBCS
   memset( AUSExts, 0, sizeof(tUnSharpExts) ); // initialize tUnSharpExts
   AUSExts->rAirEn = BS5a_AirEstimationEnabled(); // con-coursing "air-estimation"
-  #ifdef I16_UT5C_H_INCLUDED
+  #ifdef VPF_UT5C_H_INCLUDED
   AUSExts->rQuadEn = BS5c_QuadLapsEnabled(); // con-coursing "quad-laps"
   #endif
   AUSExts->rMskEn = BS5d_MskEnabled(); // con-coursing "extended mask-recount"
@@ -177,30 +177,39 @@ static void iUnSharp_CPU( const tUnSharp *AUS, tUnSharpExts *AUSExts, int AW, in
     BS_Cpy( cN, AHiF,    cGammaSpa ); if (fabsf(b_GammaSpa-1)>1e-3f) BS2_Gamma( b_GammaSpa, cNrmGam, cGammaSpa );
     BS_Cpy( cN, AHiFblr, cGammaCLA ); if (fabsf(b_GammaCLA-1)>1e-3f) BS2_Gamma( b_GammaCLA, cNrmGam, cGammaCLA );
     BS_Cpy( cN, AHiFblr, cGammaAtt ); if (fabsf(b_GammaAtt-1)>1e-3f) BS2_Gamma( b_GammaAtt, cNrmGam, cGammaAtt );
-    BS_Cpy( cN, cGammaCLA, cGSDer3x3 ); BS_DrA3x3( AW, AH, cGSDer3x3, pB+4 ); iiNrmAve( cN, cGSDer3x3 );
+    BS_Cpy( cN, cGammaCLA, cGSDer3x3 ); BS_DrA3x3( AW, AH, cGSDer3x3, pB+4 );
     if (1 && ADbgPfx) { strcpy( lDbgSfx, "B" ); BS_DatasWrt( ADbgPfx, cN, pB, 0, 4 ); };
     ixTM.Mark( "B gamma-correction" ); };
   // - stage C "basic spatial metrics"; #0:BlrBas #1:BlrBig #2:|LapBig|_nrm #3:LapBas #4:LapBig
-  tBS_Val     **pC = pB+4,
+  bool          quseRadonLap = false; // #5:RadonLap #6:RadonLapMx
+  tBS_Val     **pC = pB+4, **qT = pC+7,
                *cGSLapBig = pC[2]; { // global shape |LapBig|_nrm
     const int   c_RadBas = AUS->rC[0], c_RadBig = AUS->rC[1], c_RadMM = AUS->rC[2]; // ~4, 205 or 109
     const float c_RefBig = AUS->fC[0], c_DelBig = AUS->fC[1], c_KMM = AUS->fC[2]; // reference norm=1 of |LapBig|
-    BS_Cpy( cN, cGammaSpa, pC[0] ); BS2_MovAve2Dp( c_RadBas%100, pC[0], pC+5, c_RadBas/100 ); // #0:BlrBas
+    BS_Cpy( cN, cGammaSpa, pC[0] ); BS2_MovAve2Dp( c_RadBas%100, pC[0], qT, c_RadBas/100 ); // #0:BlrBas
     BS_Cpy( cN, cGammaSpa, pC[3] ); BS_SubA( cN, pC[0], pC[3] ); // #3:LapBas
-    if ( 0 && c_RadMM>0 && c_KMM>-1e-3f) {
-      BS_MxLapStd( c_RadMM, AW, AH, pC[3], pC+5, c_KMM ); // #3:(1-KMM)*LapBas+KMM*MaxMag(LapBas)
-      BS_Cpy( cN, pC[0], cGammaSpa ); BS_Add( cN, pC[3], cGammaSpa ); }; // update GammaSpa
-    BS_Cpy( cN, cGammaSpa, pC[1] ); BS2_MovAve2Dp( c_RadBig%100, pC[1], pC+5, c_RadBig/100 ); // #1:BlrBig
+    if (c_RadMM && c_KMM>-1e-3f) { // #3:(1-KMM)*LapBas+KMM*MaxMag(LapBas)
+      if (c_RadMM>-2)
+        BS_MxLapStd( abs(c_RadMM), AW, AH, pC[3], qT, c_KMM );
+      else { quseRadonLap = true; // use RadonLap
+        BS_MxLapStd( -c_RadMM, AW, AH, pC[3], qT, c_KMM, 0, -1, 0 ); BS_RadonStt8( AW, AH, qT, pC[6], 0 );
+        BS_Med( 1, AW, AH, pC[6], pC[5] ); BS_MxLapStd( -c_RadMM, AW, AH, pC[6], qT, 0.0f ); };
+      BS_Cpy( cN, pC[0], cGammaSpa ); BS_Add( cN, pC[3], cGammaSpa );
+    }; // update GammaSpa
+    BS_Cpy( cN, cGammaSpa, pC[1] ); BS2_MovAve2Dp( c_RadBig%100, pC[1], qT, c_RadBig/100 ); // #1:BlrBig
     BS_Cpy( cN, cGammaSpa, pC[4] ); BS_SubA( cN, pC[1], pC[4] ); // #4:LapBig
-    BS_Cpy( cN, pC[4], cGSLapBig ); BS_Abs( cN, cGSLapBig );
+    BS_Cpy( cN, pC[4], cGSLapBig );
+    if (quseRadonLap) { BS_Add( cN, pC[5], cGSLapBig ); BS_Add( cN, pC[6], cGSLapBig ); }
+                 else { BS_Cpy( cN, pC[3], pC[5] ); BS_Cpy( cN, pC[4], pC[6] ); };
+    BS_Abs( cN, cGSLapBig );
     AUSExts->rSttAveBig = iiNrmAve( cN, cGSLapBig ); // #2:|LapBig|_nrm
     AUSExts->rSttNrmDelBig = iiMetricNrmDel( c_RefBig, c_DelBig, AUSExts->rSttAveBig );
     if (1 && ADbgPfx) { // report UnSharpExts.AveBig, relative <against reference> |LapBig|
       sprintf( qS, "USstC ave|Big|=%.2f NrmDelBig=%.2f", AUSExts->rSttAveBig, AUSExts->rSttNrmDelBig ); iW( qS );
-      strcpy( lDbgSfx, "C" ); BS_DatasWrt( ADbgPfx, cN, pC, 0, 5 ); };
-    ixTM.Mark( "C basic spatial metrics" ); };
+      strcpy( lDbgSfx, "C" ); BS_DatasWrt( ADbgPfx, cN, pC, 0, (int)(qT-pC) ); };
+    ixTM.Mark( "C basic spatial metrics" ); qStack = qT; };
   // - stage D "CLAHE"; #0:plain_CLAHE #1:mskBodyOne #2:CLAInc #3:|Der3x3CLA|
-  tBS_Val     **pD = pC+5,
+  tBS_Val     **pD = qStack,
                *cGSDer3x3CLA = pD[3], // global shape |Der3x3CLA|
                *qmskBodyOne = NULL; {
     const int   d_Blk = AUS->rD[0], d_Blr = AUS->rD[1], // ~6,9
@@ -219,7 +228,7 @@ static void iUnSharp_CPU( const tUnSharp *AUS, tUnSharpExts *AUSExts, int AW, in
       BS_Rng( cN, qmskBodyOne, -999999, cNrmAve-1 );
       BS2_MovAve2Dp( iiBodyOne_Rblr(d_BodyOne,AW,AH), qmskBodyOne, pD+4, 2 );
       BS_Mul( cN, qmskBodyOne, pD[2], -cNrmAveLg ); }; // attenuate CLAInc
-    BS_Cpy( cN, pD[0], cGSDer3x3CLA ); BS_DrA3x3( AW, AH, cGSDer3x3CLA, pD+4 ); iiNrmAve( cN, cGSDer3x3CLA );
+    BS_Cpy( cN, pD[0], cGSDer3x3CLA ); BS_DrA3x3( AW, AH, cGSDer3x3CLA, pD+4 );
     if (1 && ADbgPfx) { strcpy( lDbgSfx, "Dc" ); BS_DatasWrt( ADbgPfx, cN, pD, 0, 4 ); };
     ixTM.Mark( "D CLAHE" ); qStack = pD+4; };
   // - stage EA "to attenuate mskGDi,mskEdg; #0:mskAtt
@@ -237,7 +246,7 @@ static void iUnSharp_CPU( const tUnSharp *AUS, tUnSharpExts *AUSExts, int AW, in
     ixTM.Mark( "EA MskAtt" ); qStack = pEA+1;
   }; // if eBlk
   // - stage F "the masks"; #0:mskThn #1:mskThk #2:mskGDi #3:.. 
-  tBS_Val     **pF = qStack, // the reference: _ReadMe.txt, "Generation of normalized masks at stage F"  
+  tBS_Val     **pF = qStack, // the reference in _ReadMe: "Generation of normalized masks at stage F"  
                *qmskThn = pF[0], // ~'Thin'; merge LapAda,LapMM to LapAdaEff
                *qmskThk = pF[1], // ~'Thick'; merge LapBas,LapBig to LapAda
                *qmskGDi = pF[2], // ~'General dilation'; dilate HiFrem,LapAdaEff
@@ -249,14 +258,11 @@ static void iUnSharp_CPU( const tUnSharp *AUS, tUnSharpExts *AUSExts, int AW, in
     int   f_C[4][5]; memcpy( f_C, AUS->rFC, sizeof(f_C) ); // normalized masks by ~shapes
     qBigGThn_blr = f_C[0][0]>f_C[0][1]; if (1) { sprintf( qS, "USstF BigGThn_blr=%d rcuBlack,White={%d,%d}",
       (int)qBigGThn_blr, f_C[0][0], f_C[0][1] ); iW( qS ); };
-    int   f_RadThk = f_C[1][4], // if (f_C[1][0]>f_C[1][1]) AUSExts->rSttFlg |= 4; // f_Cb[0]>f_Cb[1]
-          qf_Khn = 0; // f_K[k] has non-zero coefs
+    int   f_RadThk = f_C[1][4], qf_Khn = 0; // f_K[k] has non-zero coefs
     tBS_Val **qFd = pF, **qFb = qFd+4, **qFc = qFb+mcASz(f_K), **qT = qFc+3;
     { // <shapes> @b0:~GSh @b1:~GDi @b2:~GThn
-      #if 0 // ???? temp
-        BS_Cpy( cN, cGSDer3x3, qT[0] ); BS2_MovAve2Dp( 3, qT[0], qT+1, 1 ); BS_SubA( cN, qT[0], cGSDer3x3 );
-        BS_Cpy( cN, cGSDer3x3CLA, qT[0] ); BS2_MovAve2Dp( 4, qT[0], qT+1, 1 ); BS_SubA( cN, qT[0], cGSDer3x3CLA );
-      #endif
+      // iiNrmAve( cN, cGSDer3x3 ); iiNrmAve( cN, cGSDer3x3CLA );
+      // BS_Cpy( cN, pC[4], qT[0] ); BS2_Hess( 1, qT ); BS_Cpy( cN, qT[0], cGSDer3x3 ); //????
       if (1 && ADbgPfx) { tBS_Val *cTs[] = {cGSDer3x3,cGSDer3x3CLA,cGSLapBig};      // optional summary
         strcpy( lDbgSfx, "Fa" ); BS_DatasWrt( ADbgPfx, cN, cTs, 0, mcASz(cTs) ); }; // trace of inp_shapes
       for (int qk=0;qk<mcASz(f_K);qk++) { // K0*|Der3x3|+K1*|Der3x3CLA|+K2*|LapBig| (all normalized)
@@ -292,16 +298,16 @@ static void iUnSharp_CPU( const tUnSharp *AUS, tUnSharpExts *AUSExts, int AW, in
       if (!(qf_Chnzr&(1<<2))) BS_Cpy( cN, qFd[1], qFd[2] ); // if no Cc then mskGDi := mskThk
       if (f_MxLbias>1e-3f) { // mxlap for mskGdi, mskEdg
         int qRadThk = (f_RadThk%100)<<(f_RadThk/100); if (qRadThk>8) qRadThk = 8;
-        BS_Med( 2, AW, AH, qmskGDi, qT[0] ); BS_Add( cN, qT[0], qmskGDi ); mcShiftRgt( cN, qmskGDi, 1 );
-        BS_MxLapStd( qRadThk+2, AW, AH, qmskGDi, qT, f_MxLbias, 0, -1, 0 );
+        BS_Med( 1, AW, AH, qmskGDi, qT[0] ); BS_Add( cN, qT[0], qmskGDi ); mcShiftRgt( cN, qmskGDi, 1 );
+        BS_MxLapStd( qRadThk+1, AW, AH, qmskGDi, qT, f_MxLbias, 0, -1, 0 );
         if (f_MxLbias>1) BS_Rng( cN, qmskGDi, -99999, cNrmAve-1 );
         BS_Mul( cN, qmskEdg, qmskEdg, -cNrmAveLg ); // <possibly> square edge_mask
         BS_MxLapStd( qRadThk, AW, AH, qmskEdg, qT, f_MxLbias, 0, -1, 0 );
         if (f_MxLbias>1) BS_Rng( cN, qmskEdg, -99999, cNrmAve-1 ); };
       if (1 && ADbgPfx) { strcpy( lDbgSfx, "Fd" ); BS_DatasWrt( ADbgPfx, cN, qFd, qf_Chnzr, 0 ); };
       ixTM.Mark( "Fd norm masks" ); };
-    if (BS2_AccMim( qLapAcc, qT[0], (float)fabs(f_EmLthn), qmskThn, f_EmLthn<0?pC[3]:pC[4],
-                                    (float)fabs(f_EmLedg), qmskEdg, f_EmLedg<0?pC[3]:pC[4] )) { // Edge mimic Laplacian
+    if (BS2_AccMim( qLapAcc, qT[0], (float)fabs(f_EmLthn), qmskThn, f_EmLthn<0?pC[5]:pC[6],
+                                    (float)fabs(f_EmLedg), qmskEdg, f_EmLedg<0?pC[5]:pC[6] )) { // Edge mimic Laplacian
       if (1 && ADbgPfx) { strcpy( lDbgSfx, "FeEmL.raw" ); BS_Write( ADbgPfx, cN, qLapAcc ); };
       ixTM.Mark( "Ff acc EmL" ); qKLapAcc = 1; };
     if (AUSExts->rMskEn) { if (ADbgPfx) strcpy( lDbgSfx, "QC" ); // start concourse "extended mask-recount"
@@ -325,13 +331,13 @@ static void iUnSharp_CPU( const tUnSharp *AUS, tUnSharpExts *AUSExts, int AW, in
     const int   j_RadMM = AUS->rJ[0], j_RadMMO = AUS->rJ[1], j_RadENm = AUS->rJ[2], j_Lim = AUS->rJ[3];
     const float j_KMM = AUS->fJ[0], j_KENm = AUS->fJ[1];
     tBS_Val   **qqQuadLaps = NULL;
-    #ifdef I16_UT5C_H_INCLUDED
+    #ifdef VPF_UT5C_H_INCLUDED
     tBS_Val    *qqbufs[cBS5c_QuadLaps]; if (AUSExts->rQuadEn)
       qqQuadLaps = BS5c_QuadLapsAlloc(AW,AH,qqbufs,j_RadMMO,cQRadO); // CPU-memory for "quad-laps"
     #endif
     const tBS2_RadonMM cBS2_RadonMM = {j_RadMM,j_RadMMO,cQRad,cQRadO,j_RadENm};
     tBS_Val    *qENm = j_KENm>1e-3f ? pJ[3] : NULL;
-    BS2_RadonMM( &cBS2_RadonMM, pH[2], // Radon's denoise of ~LapAdaptive
+    BS2_RadonMM( &cBS2_RadonMM, pH[2], // rough RadonMinMax (Radon's denoise of ~LapAdaptive)
       pJ[2], pJ[0], pJ[1], qENm, pJ+4, qqQuadLaps ); // Dev Blr Srp ENm
     BS_VMul( cN, pJ[0], j_KMM ); // #0:LapMM*KMM
     if (1 && ADbgPfx) { strcpy( lDbgSfx, "Ja" ); BS_DatasWrt( ADbgPfx, cN, pJ, 0, qENm?4:3 ); };
@@ -344,7 +350,7 @@ static void iUnSharp_CPU( const tUnSharp *AUS, tUnSharpExts *AUSExts, int AW, in
       if (1 && ADbgPfx) { strcpy( lDbgSfx, "Jc" ); BS_DatasWrt( ADbgPfx, cN, pJ, (1<<1)|(1<<3), 0 ); }; };
     if (BS_RngA( cN, pJ[1], j_Lim ))
       if (1 && ADbgPfx) { strcpy( lDbgSfx, "Jd_LapAdaEff_J1.raw" ); BS_Write( ADbgPfx, cN, pJ[1] ); };
-    #ifdef I16_UT5C_H_INCLUDED
+    #ifdef VPF_UT5C_H_INCLUDED
     if (AUSExts->rQuadEn) { // start concourse "quad-laps"; the 'LapOrg' could vary as ~...
       if (ADbgPfx) strcpy( lDbgSfx, "QB" ); // ... H#0:LapMid H#2:LapAda J#0:LapMM
       BS5c_QuadLaps( AW, AH, qqQuadLaps, false, ADbgPfx, pJ[1], qmskThk ); };
@@ -385,14 +391,14 @@ static void iUnSharp_CPU( const tUnSharp *AUS, tUnSharpExts *AUSExts, int AW, in
     for (int qt=0;qt<mcASz(qAEW.rAiF);qt++) if (qAEW.rAiF[qt]) delete qAEW.rAiF[qt]; // release ~'BkrPtr from air-detection'
     if (pQ) qAEW.rAiF[0] = pQ[0];
     AUSExts->rAirInfFlg = qAEW.rDbgInfFlg; };
-  #ifdef I16_UT5C_H_INCLUDED
+  #ifdef VPF_UT5C_H_INCLUDED
   // - stage QB "wait for quad-laps"
   if (AUSExts->rQuadEn) { tBS_Val *qT = BS5c_QuadLapsWait(); if (qT) {
     BS_Add( cN, qT, qLapAcc ); qKLapAcc = 1; delete qT; }; };
   #endif
   // - stage QC "wait for extended mask-recount"
   if (AUSExts->rMskEn) BS5d_MskWait();
-  // - stage N "global dilation"; LapAdaEff*=mskGDiRes, HiF:=mskGDiRes
+  // - stage N "global dilation"; LapAdaEff*=mskGDiRes, HiF:=mskGDiRes (i.e. n_Z*...)
   { const float n_Thk = AUS->fN[0], n_GDi = AUS->fN[1], n_Edg = AUS->fN[2]; // ~0 0.4 0.2
     tBS_Val   **pN = qStack, *mskGDiRes = AHiF;
     BS2_MskSum( mskGDiRes, pN[0], cNrmAve, n_Thk, qmskThk, n_GDi, qmskGDi, n_Edg, qmskEdg );
@@ -406,9 +412,14 @@ static void iUnSharp_CPU( const tUnSharp *AUS, tUnSharpExts *AUSExts, int AW, in
   tBS_Val     **pS = qStack; { // s_Za2*HiFRem adds later
     const float s_Za0 = AUS->fSA[0], s_Za1 = AUS->fSA[1], s_Za3 = AUS->fSA[3], // #0:BodySum
                 s_Zb0 = AUS->fSB[0], s_Zb1 = AUS->fSB[1], s_Zb2 = AUS->fSB[2]; // #1:LapSum
-    BS_Cpy( cN, pH[1], pS[0] ); BS2_Sum( s_Za0, pS[0], s_Za1, cGammaCLA,
-      1-s_Za0-s_Za1, AHiFblr, (float)fabs(s_Za3), pH[s_Za3<-1e-3f?1:0] );
-    BS_Cpy( cN, pD[2], pS[1] ); BS2_Sum( s_Zb0, pS[1], s_Zb1, pH[2], s_Zb2, pJ[1], qKLapAcc, qLapAcc );
+    BS_Cpy( cN, pH[1], pS[0] ); BS2_Sum(
+      s_Za0, pS[0], s_Za1, cGammaCLA, 1-s_Za0-s_Za1, AHiFblr,
+      (float)fabs(s_Za3), s_Za3<-1e-3f?pC[6]:pH[0] );
+    BS_Cpy( cN, pD[2], pS[1] ); BS2_Sum(
+      s_Zb0, pS[1],
+      (float)fabs(s_Zb1), s_Zb1<-1e-3f?pC[5]:pH[2],
+      s_Zb2, pJ[1],
+      qKLapAcc, qLapAcc );
     // don't multiply ~"large_low_freqs of CLAInc in LapSum" on ~"GDiRes"
     if (qmskBodyOne) BS_Mul( cN, qmskBodyOne, pS[1], -cNrmAveLg ); // attenuate LapSum
     if (qAEW.rAiF[0]) BS_Mul( cN, qAEW.rAiF[0], pS[1], -8 ); // #1:LapSum*=Air
@@ -507,30 +518,39 @@ static void iUnSharp_CUDA( const tUnSharp *AUS, tUnSharpExts *AUSExts, int AW, i
     BC_Cpy( AHiF,    cGammaSpa ); if (fabsf(b_GammaSpa-1)>1e-3f) BS3_Gamma( b_GammaSpa, cNrmGam, cGammaSpa );
     BC_Cpy( AHiFblr, cGammaCLA ); if (fabsf(b_GammaCLA-1)>1e-3f) BS3_Gamma( b_GammaCLA, cNrmGam, cGammaCLA );
     BC_Cpy( AHiFblr, cGammaAtt ); if (fabsf(b_GammaAtt-1)>1e-3f) BS3_Gamma( b_GammaAtt, cNrmGam, cGammaAtt );
-    BC_Cpy( cGammaCLA, cGSDer3x3 ); BC_DrA3x3( cGSDer3x3, pB+4 ); iiNrmAveCUDA( cGSDer3x3, pB[4], ATsH[0] );
+    BC_Cpy( cGammaCLA, cGSDer3x3 ); BC_DrA3x3( cGSDer3x3, pB+4 );
     if (1 && ADbgPfx) { strcpy( lDbgSfx, "B" ); BC_DatasWrt( ADbgPfx, pB, 0, 4 ); };
     ixTM.Mark( "B gamma-correction" ); };   
   // - stage C "basic spatial metrics"; #0:BlrBas #1:BlrBig #2:|LapBig|_nrm #3:LapBas #4:LapBig
-  tBS_Val     **pC = pB+4,
+  bool          quseRadonLap = false; // #5:RadonLap #6:RadonLapMx
+  tBS_Val     **pC = pB+4, **qT = pC+7,
                *cGSLapBig = pC[2]; { // global shape |LapBig|_nrm
     const int   c_RadBas = AUS->rC[0], c_RadBig = AUS->rC[1], c_RadMM = AUS->rC[2]; // ~4, 205 or 109
     const float c_RefBig = AUS->fC[0], c_DelBig = AUS->fC[1], c_KMM = AUS->fC[2]; // reference norm=1 of |LapBig|
-    BC_Cpy( cGammaSpa, pC[0] ); BS3_MovAve2Dp( c_RadBas%100, pC[0], pC+5, c_RadBas/100 ); // #0:BlrBas
+    BC_Cpy( cGammaSpa, pC[0] ); BS3_MovAve2Dp( c_RadBas%100, pC[0], qT, c_RadBas/100 ); // #0:BlrBas
     BC_Cpy( cGammaSpa, pC[3] ); BC_SubA( pC[0], pC[3] ); // #3:LapBas
-    if (c_RadMM>0 && c_KMM>-1e-3f) {
-      BC_MxLapStd( c_RadMM, pC[3], pC+5, c_KMM ); // #3:(1-KMM)*LapBas+KMM*MaxMag(LapBas)
-      BC_Cpy( pC[0], cGammaSpa ); BC_Add( pC[3], cGammaSpa ); }; // update GammaSpa
-    BC_Cpy( cGammaSpa, pC[1] ); BS3_MovAve2Dp( c_RadBig%100, pC[1], pC+5, c_RadBig/100 ); // #1:BlrBig
+    if (c_RadMM && c_KMM>-1e-3f) { // #3:(1-KMM)*LapBas+KMM*MaxMag(LapBas)
+      if (c_RadMM>-2)
+        BC_MxLapStd( abs(c_RadMM), pC[3], qT, c_KMM );
+      else { quseRadonLap = true; // use RadonLap
+        BC_MxLapStd( c_RadMM, pC[3], qT, c_KMM, 0, -1, 0 ); BC_RadonStt8( qT, pC[6], 0 );
+        BC_Med( pC[6], pC[5], 1 ); BC_MxLapStd( c_RadMM, pC[6], qT, 0.0f ); };
+      BC_Cpy( pC[0], cGammaSpa ); BC_Add( pC[3], cGammaSpa );
+    }; // update GammaSpa
+    BC_Cpy( cGammaSpa, pC[1] ); BS3_MovAve2Dp( c_RadBig%100, pC[1], qT, c_RadBig/100 ); // #1:BlrBig
     BC_Cpy( cGammaSpa, pC[4] ); BC_SubA( pC[1], pC[4] ); // #4:LapBig
-    BC_Cpy( pC[4], cGSLapBig ); BC_Abs( cGSLapBig );
-    AUSExts->rSttAveBig = iiNrmAveCUDA( cGSLapBig, pC[5], ATsH[0] ); // #2:|LapBig|_nrm
+    BC_Cpy( pC[4], cGSLapBig );
+    if (quseRadonLap) { BC_Add( pC[5], cGSLapBig ); BC_Add( pC[6], cGSLapBig ); }
+                 else { BC_Cpy( pC[3], pC[5] ); BC_Cpy( pC[4], pC[6] ); };
+    BC_Abs( cGSLapBig );
+    AUSExts->rSttAveBig = iiNrmAveCUDA( cGSLapBig, qT[0], ATsH[0] ); // #2:|LapBig|_nrm
     AUSExts->rSttNrmDelBig = iiMetricNrmDel( c_RefBig, c_DelBig, AUSExts->rSttAveBig );
     if (1 && ADbgPfx) { // report UnSharpExts.AveBig, relative <against reference> |LapBig|
       sprintf( qS, "USstC ave|Big|=%.2f NrmDelBig=%.2f", AUSExts->rSttAveBig, AUSExts->rSttNrmDelBig ); iW( qS );
-      strcpy( lDbgSfx, "C" ); BC_DatasWrt( ADbgPfx, pC, 0, 5 ); };
-    ixTM.Mark( "C basic spatial metrics" ); };
+      strcpy( lDbgSfx, "C" ); BC_DatasWrt( ADbgPfx, pC, 0, (int)(qT-pC) ); };
+    ixTM.Mark( "C basic spatial metrics" ); qStack = qT; };
   // - stage D "CLAHE"; #0:plain_CLAHE #1:mskBodyOne #2:CLAInc #3:|Der3x3CLA|
-  tBS_Val     **pD = pC+5,
+  tBS_Val     **pD = qStack,
                *cGSDer3x3CLA = pD[3], // global shape |Der3x3CLA|
                *qmskBodyOne = NULL; { 
     const int   d_Blk = AUS->rD[0], d_Blr = AUS->rD[1], // ~6,9
@@ -549,7 +569,7 @@ static void iUnSharp_CUDA( const tUnSharp *AUS, tUnSharpExts *AUSExts, int AW, i
       BC_Rng( qmskBodyOne, -999999, cNrmAve-1 );
       BS3_MovAve2Dp( iiBodyOne_Rblr(d_BodyOne,AW,AH), qmskBodyOne, pD+4, 2 );
       BC_Mul( qmskBodyOne, pD[2], -cNrmAveLg ); }; // attenuate CLAInc
-    BC_Cpy( pD[0], cGSDer3x3CLA ); BC_DrA3x3( cGSDer3x3CLA, pD+4 ); iiNrmAveCUDA( cGSDer3x3CLA, pD[4], ATsH[0] );
+    BC_Cpy( pD[0], cGSDer3x3CLA ); BC_DrA3x3( cGSDer3x3CLA, pD+4 );
     if (1 && ADbgPfx) { strcpy( lDbgSfx, "Dc" ); BC_DatasWrt( ADbgPfx, pD, 0, 4 ); };
     ixTM.Mark( "D CLAHE" ); qStack = pD+4; };
   // - stage EA "to attenuate mskGDi,mskEdg; #0:mskAtt
@@ -567,7 +587,7 @@ static void iUnSharp_CUDA( const tUnSharp *AUS, tUnSharpExts *AUSExts, int AW, i
     ixTM.Mark( "EA MskAtt" ); qStack = pEA+1;
   }; // if eBlk
   // - stage F "the masks"; #0:mskThn #1:mskThk #2:mskGDi #3:.. 
-  tBS_Val     **pF = qStack, // the reference: _ReadMe.txt, "Generation of normalized masks at stage F"  
+  tBS_Val     **pF = qStack, // the reference in _ReadMe: "Generation of normalized masks at stage F"  
                *qmskThn = pF[0], // ~'Thin'; merge LapAda,LapMM to LapAdaEff
                *qmskThk = pF[1], // ~'Thick'; merge LapBas,LapBig to LapAda
                *qmskGDi = pF[2], // ~ dilate HiFrem,LapAdaEff
@@ -579,10 +599,10 @@ static void iUnSharp_CUDA( const tUnSharp *AUS, tUnSharpExts *AUSExts, int AW, i
     int   f_C[4][5]; memcpy( f_C, AUS->rFC, sizeof(f_C) ); // normalized masks by ~shapes
     qBigGThn_blr = f_C[0][0]>f_C[0][1]; if (1) { sprintf( qS, "USstF BigGThn_blr=%d rcuBlack,White={%d,%d}",
       (int)qBigGThn_blr, f_C[0][0], f_C[0][1] ); iW( qS ); };
-    int   f_RadThk = f_C[1][4], // if (f_C[1][0]>f_C[1][1]) AUSExts->rSttFlg |= 4; // f_Cb[0]>f_Cb[1]
-          qf_Khn = 0; // f_K[k] has non-zero coefs
+    int   f_RadThk = f_C[1][4], qf_Khn = 0; // f_K[k] has non-zero coefs
     tBS_Val **qFd = pF, **qFb = qFd+4, **qFc = qFb+mcASz(f_K), **qT = qFc+2;
     { // <shapes> @b0:~GSh @b1:~GDi @b2:~GThn
+      // iiNrmAveCUDA( cGSDer3x3, pT[0], ATsH[0] ); iiNrmAveCUDA( cGSDer3x3CLA, pT[0], ATsH[0] );
       if (1 && ADbgPfx) { tBS_Val *cTs[] = {cGSDer3x3,cGSDer3x3CLA,cGSLapBig};  // optional summary
         strcpy( lDbgSfx, "Fa" ); BC_DatasWrt( ADbgPfx, cTs, 0, mcASz(cTs) ); }; // trace of inp_shapes
       for (int qk=0;qk<mcASz(f_K);qk++) { // K0*|Der3x3|+K1*|Der3x3CLA|+K2*|LapBig| (all normalized)
@@ -618,16 +638,16 @@ static void iUnSharp_CUDA( const tUnSharp *AUS, tUnSharpExts *AUSExts, int AW, i
       if (!(qf_Chnzr&(1<<2))) BC_Cpy( qFd[1], qFd[2] ); // if no Cc then mskGDi := mskThk
       if (f_MxLbias>1e-3f) { // mxlap for mskGdi, mskEdg
         int qRadThk = (f_RadThk%100)<<(f_RadThk/100); if (qRadThk>8) qRadThk = 8;
-        BC_Med( qmskGDi, qT[0], 2 ); BC_Add( qT[0], qmskGDi ); BC_VMul( qmskGDi, 0.5f );
-        BC_MxLapStd( qRadThk+2, qmskGDi, qT, f_MxLbias, -1, 0, 0 );
+        BC_Med( qmskGDi, qT[0], 1 ); BC_Add( qT[0], qmskGDi ); BC_VMul( qmskGDi, 0.5f );
+        BC_MxLapStd( qRadThk+1, qmskGDi, qT, f_MxLbias, -1, 0, 0 );
         if (f_MxLbias>1) BC_Rng( qmskGDi, -99999, cNrmAve-1 );
         BC_Mul( qmskEdg, qmskEdg, -cNrmAveLg ); // <possibly> square edge_mask
         BC_MxLapStd( qRadThk, qmskEdg, qT, f_MxLbias, -1, 0, 0 );
         if (f_MxLbias>1) BC_Rng( qmskEdg, -99999, cNrmAve-1 ); };
       if (1 && ADbgPfx) { strcpy( lDbgSfx, "Fd" ); BC_DatasWrt( ADbgPfx, qFd, qf_Chnzr, 0 ); };
       ixTM.Mark( "Fd norm masks" ); };
-    if (BS3_AccMim( qLapAcc, qT[0], (float)fabs(f_EmLthn), qmskThn, f_EmLthn<0?pC[3]:pC[4],
-                                    (float)fabs(f_EmLedg), qmskEdg, f_EmLedg<0?pC[3]:pC[4] )) { // Edge mimic Laplacian
+    if (BS3_AccMim( qLapAcc, qT[0], (float)fabs(f_EmLthn), qmskThn, f_EmLthn<0?pC[5]:pC[6],
+                                    (float)fabs(f_EmLedg), qmskEdg, f_EmLedg<0?pC[5]:pC[6] )) { // Edge mimic Laplacian
       if (1 && ADbgPfx) { strcpy( lDbgSfx, "FeEmL.raw" ); BC_Write( ADbgPfx, cN, qLapAcc ); };
       ixTM.Mark( "Ff acc EmL" ); qKLapAcc = 1; };
     if (AUSExts->rMskEn) { if (ADbgPfx) strcpy( lDbgSfx, "QC" ); // start concourse "extended mask-recount"
@@ -654,7 +674,7 @@ static void iUnSharp_CUDA( const tUnSharp *AUS, tUnSharpExts *AUSExts, int AW, i
                 BS5c_QuadLapsAlloc(AW,AH,qqbufs,j_RadMMO,cQRadO) : NULL; // CPU-memory for "quad-laps"
     const tBS2_RadonMM cBS2_RadonMM = {j_RadMM,j_RadMMO,cQRad,cQRadO,j_RadENm};
     tBS_Val    *qENm = j_KENm>1e-3f ? pJ[3] : NULL;
-    BS3_RadonMM( &cBS2_RadonMM, pH[2], // Radon's denoise of ~LapAdaptive
+    BS3_RadonMM( &cBS2_RadonMM, pH[2], // rough RadonMinMax (Radon's denoise of ~LapAdaptive)
       pJ[2], pJ[0], pJ[1], qENm, pJ+4, qqQuadLaps ); // Dev Blr Srp ENm
     BC_VMul( pJ[0], j_KMM ); // #0:LapMM*KMM
     if (1 && ADbgPfx) { strcpy( lDbgSfx, "Ja" ); BC_DatasWrt( ADbgPfx, pJ, 0, qENm?4:3 ); };
@@ -710,7 +730,7 @@ static void iUnSharp_CUDA( const tUnSharp *AUS, tUnSharpExts *AUSExts, int AW, i
     BC_Move( cN*cBS_Sz, qT, qStack[0] ); BC_Add( qStack[0], qLapAcc ); qKLapAcc = 1; delete qT; }; };
   // - stage QC "wait for extended mask-recount"
   if (AUSExts->rMskEn) BS5d_MskWait();
-  // - stage N "global dilation"; LapAdaEff*=mskGDiRes, HiF:=mskGDiRes
+  // - stage N "global dilation"; LapAdaEff*=mskGDiRes, HiF:=mskGDiRes (i.e. n_Z*...)
   { const float n_Thk = AUS->fN[0], n_GDi = AUS->fN[1], n_Edg = AUS->fN[2]; // ~0 0.4 0.2
     tBS_Val   **pN = qStack, *mskGDiRes = AHiF;
     BS3_MskSum( mskGDiRes, pN[0], cNrmAve, n_Thk, qmskThk, n_GDi, qmskGDi, n_Edg, qmskEdg );
@@ -724,9 +744,14 @@ static void iUnSharp_CUDA( const tUnSharp *AUS, tUnSharpExts *AUSExts, int AW, i
   tBS_Val     **pS = qStack; { // s_Za2*HiFRem adds later
     const float s_Za0 = AUS->fSA[0], s_Za1 = AUS->fSA[1], s_Za3 = AUS->fSA[3], // #0:BodySum
                 s_Zb0 = AUS->fSB[0], s_Zb1 = AUS->fSB[1], s_Zb2 = AUS->fSB[2]; // #1:LapSum
-    BC_Cpy( pH[1], pS[0] ); BS3_Sum( s_Za0, pS[0], s_Za1, cGammaCLA,
-      1-s_Za0-s_Za1, AHiFblr, (float)fabs(s_Za3), pH[s_Za3<-1e-3f?1:0] );
-    BC_Cpy( pD[2], pS[1] ); BS3_Sum( s_Zb0, pS[1], s_Zb1, pH[2], s_Zb2, pJ[1], qKLapAcc, qLapAcc );
+    BC_Cpy( pH[1], pS[0] ); BS3_Sum(
+      s_Za0, pS[0], s_Za1, cGammaCLA, 1-s_Za0-s_Za1, AHiFblr,
+      (float)fabs(s_Za3), s_Za3<-1e-3f?pC[6]:pH[0] );
+    BC_Cpy( pD[2], pS[1] ); BS3_Sum(
+      s_Zb0, pS[1],
+      (float)fabs(s_Zb1), s_Zb1<-1e-3f?pC[5]:pH[2],
+      s_Zb2, pJ[1],
+      qKLapAcc, qLapAcc );
     // don't multiply ~"large_low_freqs of CLAInc in LapSum" on ~"GDiRes"
     if (qmskBodyOne) BC_Mul( qmskBodyOne, pS[1], -cNrmAveLg ); // attenuate LapSum
     if (qAEW.rAiF[0]) BC_Mul( qAEW.rAiF[0], pS[1], -8 ); // #1:LapSum *= Air

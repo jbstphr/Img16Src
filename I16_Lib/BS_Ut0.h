@@ -1,6 +1,6 @@
-// I16_Ut0.h : CPU general-purpose utilities
-#ifndef I16_UT0_H_INCLUDED
-#define I16_UT0_H_INCLUDED
+// VPF_Ut0.h : CPU general-purpose utilities
+#ifndef VPF_UT0_H_INCLUDED
+#define VPF_UT0_H_INCLUDED
 
 #include "BS_Cmn.h"
 
@@ -121,7 +121,6 @@ bool BS_Rng( int AL, tBS_Val *ADat, int AMn, int AMx=0x7FFF ); // Dat:=range(Dat
 bool BS_RngA( int AL, tBS_Val *ALap, int AMx, int AMxP=0x7FFF ); // -Mx<V<Mx" or "-Mx<V<MxP"
 
 void BS_Mul( int AL, const tBS_Val *AMul, tBS_Val *ADat, int ANrm ); // Mul:=Org*Mul/Nrm; Nrm<0 denotes "shr |Nrm|"
-//void BS_Div( int AL, const tBS_Val *ADen, tBS_Val *ANom, int ANrm, int AMn=-0x7FFF, int AMx=0x7FFF ); // Nom:=|Nom|*Nrm/(|Den|+1); Nrm<0 denotes "shl |Nrm|"
 
 void inline BS_Gath( int AL, const tBS_Val *ASrc, tBS_Val *ADst, const int *ABufI ) { for (int qi=0;qi<AL;qi++) ADst[qi] = ASrc[ABufI[qi]]; }; // gathering reindex
 void inline BS_Scat( int AL, const tBS_Val *ASrc, tBS_Val *ADst, const int *ABufI ) { for (int qi=0;qi<AL;qi++) ADst[ABufI[qi]] = ASrc[qi]; }; // scattering reindex
@@ -185,31 +184,27 @@ void BS_Med( int AR, int AW, int AH, const tBS_Val *ASrc, tBS_Val *ADst ); // th
 void BS_Dr1( int AW, int AH, const tBS_Val *ADat, tBS_Val *ADrX, tBS_Val *ADrY, bool Asgn ); // XYders (R=1); sgn=false:aboslute,=true:signed
 void BS_DrA3x3( int AW, int AH, tBS_Val *ADat ); void BS_DrA3x3(int,int,tBS_Val*,tBS_Val**); // sum(abs(XYders))
 
-void BS_MedB( int AR, int AW, int AH, const tBS_Val *ASrc, tBS_Val *ADst ); // 
-
-//======= Radon-Shannon-denoise =======
-//=====================================
-
-void BS_Noise( int AR, int AW, int AH, // basic RadonShannon_noise
-  const tBS_Val *AOrg, tBS_Val *ANoise, tBS_Val **ATs8, int AThrLg );
-  // inp    Org: ~laplacian (around zero)
-  //      ThrLg: regul_add*100 or threshold_log2
-  // out  Noise: estimated noise 
-  //        Ts8: directional averages (for adhoc usage)
-void BS_MxLapRngZ( int AZ, int AN, tBS_Val *ALap ); // "if |Lap[i]|<Z then Lap[i]>>=2"
-int BS_MxLapStd( // reduce shot_noise after RadonShannon_noise; returns #NDD of dir averages in TS^
-  int AR, int AW, int AH, tBS_Val *ALap, tBS_Val **ATs, float AK, int AZ0=0, int AZ1=-1, float AShear=-0.033f );
-  // call-sequence: "_MxLapRngZ(Z0); MaxLap; _MxLapRngZ(Z1)";
-  // always: "Ave<MxLapStd<MxLapExact" or "MxLapExact<MxLapStd<Ave";
-  // default Shear<>0 <might> slightly reduces aliases (it should be Ok for the "laplacians").
-  
-inline int BS_MxLapZ1dflt( int AZ0, int AZ1 ) { return AZ1<0?AZ0/3:AZ1; }
-
 template<typename tN> void mcMedian1( int AL, tN *ADat ) { 
   tN qV0, qV1 = ADat[0], qV2 = ADat[1]; for (int qi=2;qi<AL;qi++) { qV0 = qV1; qV1 = qV2; qV2 = ADat[qi]; // advance buffer
     tN qV, qM; if (qV0>qV1) { qV = qV0; qM = qV1; } else { qM = qV0; qV = qV1; };
     if (qV>qV2) qV = __max( qM, qV2 ); ADat[qi-1] = qV; }; // for i
   ADat[0] = ADat[1]; ADat[AL-1] = ADat[AL-2]; }
+
+//======= DirLaps Commons =======
+//===============================
+inline int BS_MxLapZ1dflt( int AZ0, int AZ1 ) { return AZ1<0?AZ0/3:AZ1; }
+
+int BS_MxLapStd( // most standard MaxLap; returns #NDD of dir averages in TS^
+  int AR, int AW, int AH, tBS_Val *ALap, tBS_Val **ATs, float AK, int AZ0=0, int AZ1=-1, float AShear=-0.033f );
+  // call-sequence: "_MxLapRngZ(Z0); MaxLap; _MxLapRngZ(Z1)";
+  // always: "Ave<MxLapStd<MxLapExact" or "MxLapExact<MxLapStd<Ave";
+  // default Shear<>0 <might> slightly reduces aliases (it should be Ok for the "laplacians").
+  
+void BS_RadonStt8( int AW, int AH, tBS_Val **A, tBS_Val *ALap, int ATag=0 ); // Radon_statistics
+  // 0: signed RadonDeviation (~Laplacian with spatially-robust (against ~blur) zero-isoline)
+  // 1: signs' count
+  // 2: RadonDeviation
+  // 3: the sum (~standard 2D Laplacian)
 
 //=========== down-/up-sample 2x2 ============
 //============================================
@@ -263,4 +258,4 @@ template<typename tN,tN AIvl> void mcIplIvls0( int AL, tN *ADat, int AMxIvl=0x7F
     int qi0 = qi-qC; tN qV0; if (!qi0) { qV0 = qV; } else { qV0 = ADat[qi0-1]; if (qi==AL) qV = qV0; };
     if (qC<AMxIvl) mcIplIvl( qC, ADat+qi0, qV0, qV ); qC = 0; }; }; } // if C<MxIvl | if C>0 | for i
 
-#endif // I16_UT0_H_INCLUDED
+#endif // VPF_UT0_H_INCLUDED

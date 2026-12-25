@@ -1,6 +1,5 @@
-// I16_Ut7.cpp : ad-hoc service CPU-transforms (for collimator, ribcage etc)
+// VPF_Ut7.cpp : ad-hoc service CPU-transforms (for collimator, ribcage etc)
 // by S.B.
-
 #include "stdafx.h"
 #include "math.h"
 #include "BS_Cmn.h"

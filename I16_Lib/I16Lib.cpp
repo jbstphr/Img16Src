@@ -1,11 +1,6 @@
-// I16Lib.cpp : Vatech Fluoro Processing
+// I16_Lib.cpp : the ibrary's SW-interface
 // by S.B.
-// source directory 'I16_GenC12' : general process (XML created for CUDA12.2)
-// note1: for backward compatibility (~CUDA10) replace ~"12.2" in vcxproj to ~"10.2"
-// note2: specific CUDA <might> needs specific toolchain; e.g. 
-//        CUDA10 might ~never have targets|props.xml for MS-toolchain ver143,
-//        CUDA12 might ~never install targets|props.xml for MS-toolchain ver140.
-
+// source directory 'I16_Lib' : general process (XML created for CUDA~>10)
 #include "stdafx.h"
 #include "math.h"
 #include "BS_GIni.h" // A wrapper around INI-files' (or registry's) API
@@ -171,7 +166,7 @@ static void jjadj( tUnSharpAdjs *AUSAdjs, const void *AUS, // - set adjustment p
 typedef struct { float rn[3],rx[3]; } tAdjMnMx; // adjusments of few UnSharp's fields
   // (for Tag=1,=15 respectivelly) #0:Brightness #1:Contrast #2:for Sharpness 
 #include "I16Lib.inl" // -- Frequently changing declarations for jUnsharp..., I16_Init.
-                      // -- "jUnSharpLoad(...)" and "static const tUnSharp cUS??".
+                        // -- "jUnSharpLoad(...)" and "static const tUnSharp cUS??".
 
 static int jUnSharpLabel( char *AStr, const tUnSharp *AUS ) { // debug-label's text about unsharp
   char *qCh = AStr+sprintf( AStr, "US " );
@@ -197,17 +192,8 @@ static void jUnSharp( // UnSharp apply
   CBS_Ticks     qTM; if (xDbgDmp==1) strcpy( qTM.rPfx, "jUS" ); qTM.Reset(); 
   tUnSharp      qUS; BS5_UnSharpRecAdjust( AW, AH, AUS, AUSAdjs, xModeId, AAdj, &qUS, AUSExts );
   // - here is the place for high-level adhoc alterations of tUnSharp,tUnSharpExts 
-  #if 0 // ????
-    const float cShear0 = -0.07f;
-    // BS2A_ShearCPU( cBS2A_FOrg, cShear0, AW, AH, AFrm, AW, AH, ATsH[0] );
-    BS2A_Shear( cHerLikFo, cShear0, AFrm, ATsH[0], ATsD );
-    if (lDbgSfx) { strcpy( lDbgSfx, "3xShear.raw" ); BS_Write( ADbgPfx, cN, AFrm ); *lDbgSfx = 0; };
-  #endif
   // - remove Poisson's noise
   BS6_DePoisson( AW, AH, &qUS, AUSExts, AFrm, ATsH, ATsD, ADbgPfx );
-  #if 0 // ????
-    BS2A_Shear( cHerLikFo|cHerLikFs, -cShear0, AFrm, ATsH[0], ATsD );
-  #endif
   qTM.Mark( "BS6_DePoisson" ); 
   // - marginal bevels
   const int     mgn_Bev = qUS.rMgn[1], mgn_Cor = qUS.rMgn[2]; if (mgn_Bev) {
@@ -215,15 +201,8 @@ static void jUnSharp( // UnSharp apply
     if (1 && ADbgPfx) { strcpy( lDbgSfx, "9Bevels.raw" ); BS_Write( ADbgPfx, cN, AFrm ); };
     qTM.Mark( "mgn_Bev" ); }; 
   // - invoke the main presentation enhancement
-  #if 0 // ????
-    const float cShear1 = -cShear0*1.5f;
-    BS2A_Shear( cHerLikFo|cHerLikFs, cShear1, AFrm, ATsH[0], ATsD );
-  #endif
   if (ATsD) BS5_UnSharp_CUDA( &qUS, AUSExts, AW, AH, AFrm, ATsH, ATsD, ADbgPfx, lDbgSfx ); // CUDA unsharp
        else BS5_UnSharp_CPU( &qUS, AUSExts, AW, AH, AFrm, ATsH, ADbgPfx, lDbgSfx ); // CPU unsharp
-  #if 0 // ????
-    BS2A_Shear( cHerLikFo|cHerLikFs, -cShear1, AFrm, ATsH[0], ATsD );
-  #endif
   qTM.Mark( "BS5_UnSharp" );
   if (mgn_Bev) { // - marginal bevels
     BS_BevCorners( AW, AH, AFrm, mgn_Cor, mgn_Bev+1, 0 );  
@@ -260,7 +239,7 @@ tUnSharpAdjs xUSAdjs; // set by _Init
 int          xPrintLabel = 0, // 0:no, -1:dark, 1:bright
              xPyrMxX = 0, xPyrMxY = 0, // Mx dnsample (arith_rgt_shift; affects dbg_dumps' dims);
              xShiftRgt = 0; // shift inp pixels right to fit into signed diapazon
-// refer "writeln Invoke ... as WxH" in I16_Invoke about actual dimension.
+// refer "$RecPar.txt" or "writeln Invoke ... as WxH" about actual dimension.
 // Pre_processes alone (~'ButtingAreaCorrection via MedianBands') typically need 'PyrMxX=1' or
 // '=2', while 'Y=0' is OK. Post_processes (~'unsharpen') typically need 'PyrMxX=Y=1' or '=2'.
 
@@ -328,7 +307,6 @@ int I16_Init( int AW, int AH, int AModeId ) {
     BC_DeviceFind(); if (xPars[cParCUDA]>0 && xBC_Err) return -1;
     if (!xBC_Err) { BC_DeviceReset(); if (!xBC_Err) xPars[cParCUDA] = 1; }; };
   xModeId = AModeId; xN = AW*AH;
-  // xN <<= 2; // ????
   BS_SpawnThreads_State( true ); // threads' pool
   if (xPars[cParCUDA]<1) {
     BS_DatasAlloc( mcASz(xDaH), xN, xDaH ); // allocate host buffers
@@ -377,15 +355,7 @@ int I16_Invoke( int AW, int AH, const tI16_Inp *ASrc, int AWSrc, tI16_Out *ADst,
     BS2_MimicDat( *--qDaHStack, xDaH[0], cN ); // (DaH-- restores zero_bkg as laplacian)
     qAntiScatter = true; }; // if AdjTag&1
   qDaHStack += jRibsPreProcess( cW, cH, xDaH[0], qDaHStack, xDbgDmp>1?"2C":NULL ); // ribs
-  #if 0
-    const int cWt = cW*8/8, cHt = cH*8/8;
-    sprintf( qS, "TEMP %d x%d ", cWt, cHt ); WriteLn( qS );
-    const float cShear = 0.07f;
-    BS2A_RotateBySkew( 0, cShear, cW, cH, xDaH[0], cWt, cHt, xDaH[1] );
-    BS_DatasWrt( "3x", cWt*cHt, xDaH+0, 0, 1 );
-    //BS2A_RotateBySkew( -7777, -cShear, cWt, cHt, xDaH[0], cW, cH, xDaH[1] );
-    //BS_DatasWrt( "3y", cN, xDaH+0, 0, 1 );
-  #endif
+
   tUnSharpExts qUSExts; jUnSharp( &xUS, &xUSAdjs, AAdj, &qUSExts,
     cW, cH, xDaH[0], qDaHStack, qDaDStack, xDbgDmp>1?"":NULL ); // UnSharp apply
   jRibsPostProcess( cW, cH, xDaH[0], qDaHStack, xDbgDmp>1?"Ya":NULL );

@@ -1,4 +1,4 @@
-// I16_Ut6.h : CPU|CUDA ad-hoc utilities (with explicit dimension)
+// VPF_Ut6.h : CPU|CUDA ad-hoc utilities (with explicit dimension)
 // This header is for ~"despeckle", when CUDA "resembles CPU", but doesn't match
 // exactly. Sample situation is:
 //  a) Suppress defecive lines before unsharp by strong anisotropic CPU-despeckle
@@ -9,8 +9,8 @@
 //for "a" and "b" is quite similar (though params of _xyzCPU(...) differ
 //against _xyzCUDA(...). 
 
-#ifndef I16_UT6_H_INCLUDED
-#define I16_UT6_H_INCLUDED
+#ifndef VPF_UT6_H_INCLUDED
+#define VPF_UT6_H_INCLUDED
 
 //// despeckle (for certain bands) ////
 // CPU despeckle (~same code for general_denoise & horz_defects_correction).
@@ -72,4 +72,4 @@ void BS6_DePoisson( int AW, int AH, const tUnSharp *AUS, tUnSharpExts *AUSExts,
   // downscale uses upscale's bufs WxH at Ds-#NBuUps; it returns #bufs at Ds+0 to print (if debug trace is enabled)
 
 //void BS6_QTest( int AW, int AH, tBS_Val *A0, tBS_Val *A1=NULL, tBS_Val *A2=NULL );
-#endif // I16_UT6_H_INCLUDED
+#endif // VPF_UT6_H_INCLUDED

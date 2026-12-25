@@ -1,7 +1,7 @@
-// I16_Ut4.h : the routines with (~mostly) CPU|CUDA as parameter
+// VPF_Ut4.h : the routines with (~mostly) CPU|CUDA as parameter
+#ifndef VPF_UT4_H_INCLUDED
+#define VPF_UT4_H_INCLUDED
 
-#ifndef I16_UT4_H_INCLUDED
-#define I16_UT4_H_INCLUDED
 // Note1: the basic algorithms here use fixed frames; CPU:BS2_Dim=>BS2_W,BS2_H, CUDA:BS3_Dim=>BS3_W,BS3_H
 // Note2: calls BS2_CLAHE_Tra... invoke internally BS2_HistCut and then define input's xBS2_rhCatchMM
 const int cBS4_XLATGamLg = 9; // '=8':faster & more pixellation, '>8':slower & less pixellation
@@ -30,4 +30,4 @@ int BS4_CLAHE_TraRefAir( int AB, int ABlr, const tBS_Val *AFrmNrm, // 'TraAveRef
   const tBS_Val *ARef, tBS_Val **ADs, int AW=0, int AH=0 );
   // CPU-only; used by BS5a_AirEstimation (which downscales frames)
 
-#endif // I16_UT4_H_INCLUDED
+#endif // VPF_UT4_H_INCLUDED
